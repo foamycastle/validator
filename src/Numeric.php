@@ -15,7 +15,7 @@ use Attribute;
 final readonly class Numeric extends StringRule
 {
     public const string KEY = 'numeric';
-    public const string KEY_FAIL_NUMERIC = '_fail_numeric';
+    public const string KEY_FAIL_NUMERIC = 'fail_numeric';
 
     /**
      * @inheritDoc

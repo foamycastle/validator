@@ -24,9 +24,8 @@ use Foamycastle\Validator\Exception\InvalidCountableValue;
 final readonly class MinLength extends StringRule
 {
     public const string KEY = 'min_length';
-    public const string CODE_TOO_FEW_CHARS = self::KEY . '_chars';
-    public const string CODE_TOO_FEW_ELEMENTS = self::KEY . '_elements';
-    public const string CODE_INVALID_TYPE = self::KEY . '_invalid_type';
+    public const string TOO_FEW_CHARS = 'chars';
+    public const string TOO_FEW_ELEMENTS = 'elements';
 
     public function __construct(public int $minLength)
     {
@@ -45,10 +44,10 @@ final readonly class MinLength extends StringRule
             $length = mb_strlen($value);
             if ($length < $this->minLength) {
                 return [
-                    new Violation(
+                    self::violation(
                         "Must be at least $this->minLength characters.",
                         $path,
-                        self::CODE_TOO_FEW_CHARS,
+                        self::TOO_FEW_CHARS,
                         Violation::actualExpected($length, $this->minLength),
                     ),
                 ];
@@ -60,10 +59,10 @@ final readonly class MinLength extends StringRule
             $count = count($value);
             if ($count < $this->minLength) {
                 return [
-                    new Violation(
+                    self::violation(
                         "Must contain at least $this->minLength elements.",
                         $path,
-                        self::CODE_TOO_FEW_ELEMENTS,
+                        self::TOO_FEW_ELEMENTS,
                         Violation::actualExpected($count, $this->minLength),
                     ),
                 ];
@@ -72,10 +71,10 @@ final readonly class MinLength extends StringRule
         }
 
         return [
-            new Violation(
+            self::violation(
                 'Must be a string, an array, or a Countable object.',
                 $path,
-                self::CODE_INVALID_TYPE,
+                self::INVALID_TYPE,
                 Violation::actualExpected(get_debug_type($value), 'string|countable'),
             ),
         ];

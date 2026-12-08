@@ -22,13 +22,13 @@ final class MinLengthTest extends TestCase
     /** @return iterable<string, array{int, mixed, string, int}> min, value, expected code, expected actual */
     public static function tooShort(): iterable
     {
-        yield 'short string'              => [3, 'ab', MinLength::CODE_TOO_FEW_CHARS, 2];
-        yield 'empty string'              => [1, '', MinLength::CODE_TOO_FEW_CHARS, 0];
-        yield 'multibyte counts as chars' => [3, 'né', MinLength::CODE_TOO_FEW_CHARS, 2];   // 3 bytes
-        yield 'short array'               => [3, [1, 2], MinLength::CODE_TOO_FEW_ELEMENTS, 2];
-        yield 'empty array'               => [1, [], MinLength::CODE_TOO_FEW_ELEMENTS, 0];
-        yield 'short ArrayObject'         => [3, new ArrayObject([1]), MinLength::CODE_TOO_FEW_ELEMENTS, 1];
-        yield 'short Countable'           => [6, self::countableOf(5), MinLength::CODE_TOO_FEW_ELEMENTS, 5];
+        yield 'short string'              => [3, 'ab', MinLength::TOO_FEW_CHARS, 2];
+        yield 'empty string'              => [1, '', MinLength::TOO_FEW_CHARS, 0];
+        yield 'multibyte counts as chars' => [3, 'né', MinLength::TOO_FEW_CHARS, 2];   // 3 bytes
+        yield 'short array'               => [3, [1, 2], MinLength::TOO_FEW_ELEMENTS, 2];
+        yield 'empty array'               => [1, [], MinLength::TOO_FEW_ELEMENTS, 0];
+        yield 'short ArrayObject'         => [3, new ArrayObject([1]), MinLength::TOO_FEW_ELEMENTS, 1];
+        yield 'short Countable'           => [6, self::countableOf(5), MinLength::TOO_FEW_ELEMENTS, 5];
     }
 
     /** @return iterable<string, array{int, mixed}> */
@@ -79,7 +79,7 @@ final class MinLengthTest extends TestCase
         $violations = (new MinLength(3))->validate($value, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(MinLength::CODE_INVALID_TYPE, $violations[0]->code);
+        self::assertSame(MinLength::INVALID_TYPE, $violations[0]->code);
         self::assertSame(['actual' => $type, 'expected' => 'string|countable'], $violations[0]->params);
     }
 

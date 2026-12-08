@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Foamycastle\Validator\Tests;
 
 use Foamycastle\Validator\Alphanumeric;
+use Foamycastle\Validator\StringRule;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -72,10 +73,11 @@ final class AlphanumericTest extends TestCase
     #[DataProvider('nonAlphanumericStrings')]
     public function stringsWithOtherCharactersAreReported(string $value): void
     {
-        $violations = (new Alphanumeric())->validate($value, 'user.handle');
+        $rule = new Alphanumeric();
+        $violations = $rule->validate($value, 'user.handle');
 
         self::assertCount(1, $violations);
-        self::assertSame(Alphanumeric::KEY_NONCHARS, $violations[0]->code);
+        self::assertSame($rule->key(Alphanumeric::KEY_NONCHARS), $violations[0]->code);
         self::assertSame('user.handle', $violations[0]->path);
     }
 
@@ -83,10 +85,12 @@ final class AlphanumericTest extends TestCase
     #[DataProvider('nonStrings')]
     public function nonStringsAreATypeMismatch(mixed $value): void
     {
-        $violations = (new Alphanumeric())->validate($value, 'field');
+        $rule = new Alphanumeric();
+        $violations = $rule->validate($value, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Alphanumeric::KEY_NOTSTRING, $violations[0]->code);
+        self::assertSame($rule->key(StringRule::INVALID_TYPE), $violations[0]->code);
+        self::assertSame(['type' => get_debug_type($value)], $violations[0]->params);
     }
 
     #[Test]
@@ -106,10 +110,11 @@ final class AlphanumericTest extends TestCase
     #[DataProvider('blankValues')]
     public function blankValuesAreReported(mixed $value): void
     {
-        $violations = (new Alphanumeric())->validate($value, 'field');
+        $rule = new Alphanumeric();
+        $violations = $rule->validate($value, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Alphanumeric::KEY_BLANK, $violations[0]->code);
+        self::assertSame($rule->key(Alphanumeric::KEY_BLANK), $violations[0]->code);
     }
 
     #[Test]
@@ -122,12 +127,35 @@ final class AlphanumericTest extends TestCase
             }
         };
 
-        $violations = (new Alphanumeric())->validate($broken, 'field');
+        $rule = new Alphanumeric();
+        $violations = $rule->validate($broken, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Alphanumeric::KEY_EXTRACT_FAILED, $violations[0]->code);
-        self::assertSame(['error_class' => RuntimeException::class], $violations[0]->params);
+        self::assertSame($rule->key(StringRule::EXTRACT_FAILED), $violations[0]->code);
+        self::assertSame(['class' => 'Stringable@anonymous'], $violations[0]->params);
         self::assertStringNotContainsString('users_secret', (string) json_encode($violations[0]));
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function exactCodes(): iterable
+    {
+        yield 'not alphanumeric' => ['ab-cd', 'alphanumeric_not_alnum'];
+        yield 'blank'            => ['', 'alphanumeric_blank'];
+        yield 'invalid type'     => [42, 'alphanumeric_invalid_type'];
+    }
+
+    /**
+     * Pins the literal codes, so a change to a constant or to key() can't
+     * silently change what callers receive.
+     */
+    #[Test]
+    #[DataProvider('exactCodes')]
+    public function codesCarryTheAlphanumericPrefix(mixed $value, string $expectedCode): void
+    {
+        $violations = (new Alphanumeric())->validate($value, 'field');
+
+        self::assertCount(1, $violations);
+        self::assertSame($expectedCode, $violations[0]->code);
     }
 
     #[Test]

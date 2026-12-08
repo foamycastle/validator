@@ -14,49 +14,31 @@ use Stringable;
 use Throwable;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
-class Alphanumeric implements Rule
+class Alphanumeric extends StringRule
 {
+
     public const string KEY = 'alphanumeric';
-    public const string KEY_NOTSTRING = self::KEY."_not_string";
-    public const string KEY_NONCHARS = self::KEY."_not_alnum";
-    public const string KEY_EXTRACT_FAILED = self::KEY."_extract_failed";
-    public const string KEY_BLANK = self::KEY."_blank";
+    public const string KEY_NONCHARS = "not_alnum";
+    public const string KEY_BLANK = "blank";
 
 
     public function __construct()
     {
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function validate(mixed $value, string $path): array
+    protected function validateThis(mixed $value, string $path): array
     {
-        if ($value===null) return [];
-
-        if (!is_string($value) && !$value instanceof Stringable) {
-            return [new Violation("value not a string or cannot be cast thereto", $path, self::KEY_NOTSTRING)];
-        }
-
-        /*
-         * Try to catch a __toString() method that throws
-         */
-        try{
-            $value = (string)$value;
-        }catch (Throwable $e){
-            return [new Violation("string extraction failed", $path, self::KEY_EXTRACT_FAILED,['error_class'=>get_class($e)])
-            ];
-        }
-
         if($value==''){
-            return [new Violation("string is blank", $path, self::KEY_BLANK)];
+            return [self::violation("string is blank", $path, $this->key(self::KEY_BLANK))];
         }
 
         //allow unicode chars to pass as alpha-numeric
         if (preg_match('/^[\p{L}\p{M}\p{Nd}]+\z/u', $value)==0) {
-                return [new Violation("contains non-alphanumeric characters", $path, self::KEY_NONCHARS)];
+            return [self::violation("contains non-alphanumeric characters", $path, $this->key(self::KEY_NONCHARS))];
         }
 
         return [];
     }
+
+
 }

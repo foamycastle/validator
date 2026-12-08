@@ -1,0 +1,24 @@
+{
+  "name": "foamycastle/validator",
+  "description": "A library for validating data",
+  "require-dev": {
+    "phpunit/phpunit": "13.5.1"
+  },
+  "require": {
+    "php": "^8.4",
+    "ext-mbstring": "*"
+  },
+  "autoload": {
+    "psr-4": {
+      "Foamycastle\\Validator\\": "src"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Foamycastle\\Validator\\Tests\\": "tests"
+    }
+  },
+  "scripts": {
+    "test": "phpunit"
+  }
+}

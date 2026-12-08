@@ -9,7 +9,7 @@
 
 namespace Foamycastle\Validator\Exception;
 
-class InvalidUUIDVariant extends \Exception
+final class InvalidUUIDVariant extends \Exception
 {
     public function __construct()
     {

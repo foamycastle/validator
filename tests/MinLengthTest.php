@@ -61,7 +61,7 @@ final class MinLengthTest extends TestCase
 
         self::assertCount(1, $violations);
         self::assertSame('user.name', $violations[0]->path);
-        self::assertSame($code, $violations[0]->code);
+        self::assertSame(MinLength::key($code), $violations[0]->code);
         self::assertSame(['actual' => $actual, 'expected' => $min], $violations[0]->params);
     }
 
@@ -79,8 +79,30 @@ final class MinLengthTest extends TestCase
         $violations = (new MinLength(3))->validate($value, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(MinLength::INVALID_TYPE, $violations[0]->code);
+        self::assertSame(MinLength::key(MinLength::INVALID_TYPE), $violations[0]->code);
         self::assertSame(['actual' => $type, 'expected' => 'string|countable'], $violations[0]->params);
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function exactCodes(): iterable
+    {
+        yield 'too few chars'    => ['ab', 'min_length_toofew_chars'];
+        yield 'too few elements' => [[1, 2], 'min_length_toofew_elements'];
+        yield 'invalid type'     => [42, 'min_length_invalid_type'];
+    }
+
+    /**
+     * Pins the literal codes, so a change to a constant or to key() can't
+     * silently change what callers receive.
+     */
+    #[Test]
+    #[DataProvider('exactCodes')]
+    public function codesCarryTheMinLengthPrefix(mixed $value, string $expectedCode): void
+    {
+        $violations = (new MinLength(3))->validate($value, 'field');
+
+        self::assertCount(1, $violations);
+        self::assertSame($expectedCode, $violations[0]->code);
     }
 
     #[Test]

@@ -17,6 +17,13 @@ final readonly class Numeric extends StringRule
     public const string KEY = 'numeric';
     public const string KEY_FAIL_NUMERIC = 'fail_numeric';
 
+    public function validate(mixed $value, string $path): array
+    {
+        if (is_int($value) || is_float($value)) {
+            return [];
+        }
+        return parent::validate($value, $path);
+    }
     /**
      * @inheritDoc
      */

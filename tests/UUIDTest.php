@@ -6,6 +6,7 @@ namespace Foamycastle\Validator\Tests;
 
 use Foamycastle\Validator\Exception\InvalidUUIDVariant;
 use Foamycastle\Validator\Exception\InvalidUUIDVersion;
+use Foamycastle\Validator\StringRule;
 use Foamycastle\Validator\UUID;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -85,7 +86,7 @@ final class UUIDTest extends TestCase
         $violations = (new UUID())->validate($value, 'order.id');
 
         self::assertCount(1, $violations);
-        self::assertSame(UUID::KEY_INVALID_CHARS, $violations[0]->code);
+        self::assertSame(UUID::key(UUID::INVALID_CHARS), $violations[0]->code);
         self::assertSame('order.id', $violations[0]->path);
     }
 
@@ -96,7 +97,7 @@ final class UUIDTest extends TestCase
         $violations = (new UUID())->validate($value, 'order.id');
 
         self::assertCount(1, $violations);
-        self::assertSame(UUID::KEY_SEGMENTATION, $violations[0]->code);
+        self::assertSame(UUID::key(UUID::SEGMENTATION), $violations[0]->code);
         self::assertSame('order.id', $violations[0]->path);
     }
 
@@ -107,7 +108,7 @@ final class UUIDTest extends TestCase
         $violations = (new UUID())->validate($value, 'id');
 
         self::assertCount(1, $violations);
-        self::assertSame(UUID::KEY_INVALID_TYPE, $violations[0]->code);
+        self::assertSame(UUID::key(StringRule::INVALID_TYPE), $violations[0]->code);
         self::assertSame(['type' => $type], $violations[0]->params);
     }
 
@@ -130,7 +131,7 @@ final class UUIDTest extends TestCase
         $violations = (new UUID())->validate($broken, 'id');
 
         self::assertCount(1, $violations);
-        self::assertSame(UUID::KEY_EXTRACT_FAILED, $violations[0]->code);
+        self::assertSame(UUID::key(StringRule::EXTRACT_FAILED), $violations[0]->code);
         self::assertSame(['class' => 'Stringable@anonymous'], $violations[0]->params);
         self::assertStringNotContainsString('users_secret', (string) json_encode($violations[0]));
     }
@@ -167,7 +168,7 @@ final class UUIDTest extends TestCase
         $violations = (new UUID($version))->validate($other, 'id');
 
         self::assertCount(1, $violations);
-        self::assertSame(UUID::KEY_VERSION_MISMATCH, $violations[0]->code);
+        self::assertSame(UUID::key(UUID::VERSION_MISMATCH), $violations[0]->code);
         self::assertSame(['expected' => $expected, 'actual' => $otherVersion], $violations[0]->params);
     }
 
@@ -231,7 +232,7 @@ final class UUIDTest extends TestCase
         $violations = (new UUID(variant: $other))->validate($uuid, 'id');
 
         self::assertCount(1, $violations);
-        self::assertSame(UUID::KEY_VARIANT_MISMATCH, $violations[0]->code);
+        self::assertSame(UUID::key(UUID::VARIANT_MISMATCH), $violations[0]->code);
         self::assertSame(['expected' => $other, 'actual' => $variant], $violations[0]->params);
     }
 
@@ -260,8 +261,8 @@ final class UUIDTest extends TestCase
         $rule = new UUID(4, UUID::VARIANT_RFC);
 
         self::assertSame([], $rule->validate(self::V4, 'id'));
-        self::assertSame(UUID::KEY_VERSION_MISMATCH, $rule->validate(self::V7, 'id')[0]->code);
-        self::assertSame(UUID::KEY_VARIANT_MISMATCH, $rule->validate(self::withVariantDigit('c'), 'id')[0]->code);
+        self::assertSame(UUID::key(UUID::VERSION_MISMATCH), $rule->validate(self::V7, 'id')[0]->code);
+        self::assertSame(UUID::key(UUID::VARIANT_MISMATCH), $rule->validate(self::withVariantDigit('c'), 'id')[0]->code);
     }
 
     #[Test]
@@ -276,7 +277,33 @@ final class UUIDTest extends TestCase
 
         self::assertInstanceOf(UUID::class, $rule);
         self::assertSame([], $rule->validate(self::V4, 'id'));
-        self::assertSame(UUID::KEY_VERSION_MISMATCH, $rule->validate(self::V7, 'id')[0]->code);
+        self::assertSame(UUID::key(UUID::VERSION_MISMATCH), $rule->validate(self::V7, 'id')[0]->code);
+    }
+
+    // ----------------------------------------------------------------- codes
+
+    /** @return iterable<string, array{UUID, mixed, string}> */
+    public static function exactCodes(): iterable
+    {
+        yield 'invalid chars'    => [new UUID(), 'zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz', 'uuid_invalid_chars'];
+        yield 'segmentation'     => [new UUID(), '550e8400-e29b-41d4-a716', 'uuid_segmentation'];
+        yield 'invalid type'     => [new UUID(), 42, 'uuid_invalid_type'];
+        yield 'version mismatch' => [new UUID(4), self::V7, 'uuid_version_mismatch'];
+        yield 'variant mismatch' => [new UUID(variant: UUID::VARIANT_RFC), self::withVariantDigit('c'), 'uuid_variant_mismatch'];
+    }
+
+    /**
+     * Pins the literal codes, so a change to a constant or to key() can't
+     * silently change what callers receive.
+     */
+    #[Test]
+    #[DataProvider('exactCodes')]
+    public function codesCarryTheUuidPrefix(UUID $rule, mixed $value, string $expectedCode): void
+    {
+        $violations = $rule->validate($value, 'id');
+
+        self::assertCount(1, $violations);
+        self::assertSame($expectedCode, $violations[0]->code);
     }
 
     // --------------------------------------------------------------- helpers

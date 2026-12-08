@@ -10,7 +10,6 @@
 namespace Foamycastle\Validator;
 
 use Attribute;
-use Error;
 use Stringable;
 use Throwable;
 

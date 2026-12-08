@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Foamycastle\Validator\Tests;
 
 use Foamycastle\Validator\Email;
+use Foamycastle\Validator\StringRule;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -95,7 +96,7 @@ final class EmailTest extends TestCase
         $violations = (new Email())->validate($value, 'user.email');
 
         self::assertCount(1, $violations);
-        self::assertSame(Email::KEY_EMAIL_MALFORMED, $violations[0]->code);
+        self::assertSame(Email::key(Email::KEY_EMAIL_MALFORMED), $violations[0]->code);
         self::assertSame('user.email', $violations[0]->path);
     }
 
@@ -105,7 +106,7 @@ final class EmailTest extends TestCase
         $violations = (new Email())->validate('jöhn@example.com', 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Email::KEY_EMAIL_MALFORMED, $violations[0]->code);
+        self::assertSame(Email::key(Email::KEY_EMAIL_MALFORMED), $violations[0]->code);
     }
 
     #[Test]
@@ -120,7 +121,7 @@ final class EmailTest extends TestCase
         $violations = (new Email(allowUnicode: true))->validate('user@exämple.com', 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Email::KEY_EMAIL_MALFORMED, $violations[0]->code);
+        self::assertSame(Email::key(Email::KEY_EMAIL_MALFORMED), $violations[0]->code);
     }
 
     #[Test]
@@ -139,7 +140,7 @@ final class EmailTest extends TestCase
         $violations = (new Email())->validate($value, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Email::KEY_INVALID_TYPE, $violations[0]->code);
+        self::assertSame(Email::key(StringRule::INVALID_TYPE), $violations[0]->code);
         self::assertSame(['type' => get_debug_type($value)], $violations[0]->params);
     }
 
@@ -156,7 +157,7 @@ final class EmailTest extends TestCase
         $violations = (new Email())->validate($value, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Email::KEY_EMAIL_BLANK, $violations[0]->code);
+        self::assertSame(Email::key(Email::KEY_EMAIL_BLANK), $violations[0]->code);
     }
 
     #[Test]
@@ -172,9 +173,31 @@ final class EmailTest extends TestCase
         $violations = (new Email())->validate($broken, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Email::KEY_EXTRACTION_FAILED, $violations[0]->code);
+        self::assertSame(Email::key(StringRule::EXTRACT_FAILED), $violations[0]->code);
         self::assertSame(['class' => 'Stringable@anonymous'], $violations[0]->params);
         self::assertStringNotContainsString('users_secret', (string) json_encode($violations[0]));
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function exactCodes(): iterable
+    {
+        yield 'malformed'    => ['bad@', 'email_malformed'];
+        yield 'blank'        => ['', 'email_blank'];
+        yield 'invalid type' => [42, 'email_invalid_type'];
+    }
+
+    /**
+     * Pins the literal codes, so a change to a constant or to key() can't
+     * silently change what callers receive.
+     */
+    #[Test]
+    #[DataProvider('exactCodes')]
+    public function codesCarryTheEmailPrefix(mixed $value, string $expectedCode): void
+    {
+        $violations = (new Email())->validate($value, 'field');
+
+        self::assertCount(1, $violations);
+        self::assertSame($expectedCode, $violations[0]->code);
     }
 
     #[Test]

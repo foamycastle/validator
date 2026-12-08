@@ -47,8 +47,30 @@ final class RequiredTest extends TestCase
         $violations = (new Required())->validate($value, 'user.address.zip');
 
         self::assertCount(1, $violations);
-        self::assertSame($code, $violations[0]->code);
+        self::assertSame(Required::key($code), $violations[0]->code);
         self::assertSame('user.address.zip', $violations[0]->path);
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function exactCodes(): iterable
+    {
+        yield 'null'            => [null, 'required_null'];
+        yield 'blank string'    => ['', 'required_blank_string'];
+        yield 'empty countable' => [[], 'required_empty_countable'];
+    }
+
+    /**
+     * Pins the literal codes, so a change to a constant or to key() can't
+     * silently change what callers receive.
+     */
+    #[Test]
+    #[DataProvider('exactCodes')]
+    public function codesCarryTheRequiredPrefix(mixed $value, string $expectedCode): void
+    {
+        $violations = (new Required())->validate($value, 'field');
+
+        self::assertCount(1, $violations);
+        self::assertSame($expectedCode, $violations[0]->code);
     }
 
     #[Test]

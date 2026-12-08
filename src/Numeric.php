@@ -12,26 +12,28 @@ namespace Foamycastle\Validator;
 use Attribute;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
-class Numeric implements Rule
+final readonly class Numeric extends StringRule
 {
     public const string KEY = 'numeric';
-    public const string KEY_FAIL_NUMERIC = self::KEY.'_fail_numeric';
+    public const string KEY_FAIL_NUMERIC = '_fail_numeric';
 
     /**
      * @inheritDoc
      */
-    public function validate(mixed $value, string $path): array
+    public function validateThis(mixed $value, string $path): array
     {
-        if ($value === null)  return [];
-
-
         if (!is_numeric($value)) {
             $paramsArray=[];
             $type = get_debug_type($value);
             $paramsArray['type'] = $type;
 
             return [
-                new Violation("Failed to validate numeric value", $path,self::KEY_FAIL_NUMERIC,$paramsArray)
+                self::violation(
+                    "Failed to validate numeric value",
+                    $path,
+                    self::KEY_FAIL_NUMERIC,
+                    $paramsArray
+                )
             ];
         }
 

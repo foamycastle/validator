@@ -29,12 +29,12 @@ final readonly class Alphanumeric extends StringRule
     protected function validateThis(mixed $value, string $path): array
     {
         if($value==''){
-            return [self::violation("string is blank", $path, $this->key(self::KEY_BLANK))];
+            return [self::violation("string is blank", $path, self::KEY_BLANK)];
         }
 
         //allow unicode chars to pass as alpha-numeric
         if (preg_match('/^[\p{L}\p{M}\p{Nd}]+\z/u', $value)==0) {
-            return [self::violation("contains non-alphanumeric characters", $path, $this->key(self::KEY_NONCHARS))];
+            return [self::violation("contains non-alphanumeric characters", $path, self::KEY_NONCHARS)];
         }
 
         return [];

@@ -10,77 +10,74 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator;
 
-use ArrayObject;
 use Attribute;
 use Foamycastle\Validator\Exception\InvalidCountableValue;
 
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE) ]
+/**
+ * Checks that a string has at least N characters, or that an array or
+ * Countable has at least N elements.
+ *
+ * null is skipped: reporting a missing value is Required's job, so an
+ * optional field can still carry a minimum length.
+ */
+#[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class MinLength implements Rule
 {
-    public const KEY ='min_length';
+    public const string KEY = 'min_length';
+    public const string CODE_TOO_FEW_CHARS = self::KEY . '_chars';
+    public const string CODE_TOO_FEW_ELEMENTS = self::KEY . '_elements';
+    public const string CODE_INVALID_TYPE = self::KEY . '_invalid_type';
+
     public function __construct(public int $minLength)
     {
-        if($minLength < 1) {
+        if ($minLength < 1) {
             throw new InvalidCountableValue($minLength);
         }
     }
 
-    function validate(mixed $value, string $path): array
+    public function validate(mixed $value, string $path): array
     {
         if ($value === null) {
-            return [
-                new Violation(
-                    "The value is a null value and is not countable",
-                    $path,
-                    'min_length_null',
-                    Violation::ActualExpected("null", "[countable]")
-                )
-            ];
+            return [];
         }
-        elseif (is_countable($value) && count($value) < $this->minLength) {
-            return [
-                new Violation(
-                    "Counted too few elements",
-                    $path,
-                    'min_length_element',
-                    Violation::ActualExpected(count($value), $this->minLength)
-                )
-            ];
-        }
-        elseif (is_string($value)) {
-            if (mb_strlen($value) < $this->minLength) {
+
+        if (is_string($value)) {
+            $length = mb_strlen($value);
+            if ($length < $this->minLength) {
                 return [
                     new Violation(
-                        "The string must be at least $this->minLength characters.",
+                        "Must be at least $this->minLength characters.",
                         $path,
-                        'min_length_chars',
-                        Violation::ActualExpected($value, $this->minLength)
-                    )
+                        self::CODE_TOO_FEW_CHARS,
+                        Violation::actualExpected($length, $this->minLength),
+                    ),
                 ];
             }
+            return [];
         }
-        elseif (is_int($value) || is_float($value)) {
-            if (strlen((string)$value) < $this->minLength) {
+
+        if (is_countable($value)) {
+            $count = count($value);
+            if ($count < $this->minLength) {
                 return [
                     new Violation(
-                        "The value must be at least $this->minLength characters in length.",
+                        "Must contain at least $this->minLength elements.",
                         $path,
-                        'min_length_chars',
-                        Violation::ActualExpected($value, $this->minLength)
-                    )
+                        self::CODE_TOO_FEW_ELEMENTS,
+                        Violation::actualExpected($count, $this->minLength),
+                    ),
                 ];
             }
+            return [];
         }
-        else{
-            return [
-                new Violation(
-                    "The value passed must be countable somehow",
-                    $path,
-                    'min_length_invalid_countable',
-                    Violation::ActualExpected($value, "[countable]")
-                )
-            ];
-        }
-        return [];
+
+        return [
+            new Violation(
+                'Must be a string, an array, or a Countable object.',
+                $path,
+                self::CODE_INVALID_TYPE,
+                Violation::actualExpected(get_debug_type($value), 'string|countable'),
+            ),
+        ];
     }
 }

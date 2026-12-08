@@ -19,49 +19,50 @@ use ReflectionProperty;
 #[CoversClass(MinLength::class)]
 final class MinLengthTest extends TestCase
 {
-    /** @return iterable<string, array{int, mixed}> */
+    /** @return iterable<string, array{int, mixed, string, int}> min, value, expected code, expected actual */
     public static function tooShort(): iterable
     {
-        yield 'short string'               => [3, 'ab'];
-        yield 'empty string'               => [1, ''];
-        yield 'multibyte counts as chars'  => [3, 'né'];       // 2 characters, 3 bytes
-        yield 'short array'                => [3, [1, 2]];
-        yield 'empty array'                => [1, []];
-        yield 'short ArrayObject'          => [3, new ArrayObject([1])];
-        yield 'small int'                  => [3, 2];
-        yield 'small float'                => [3, 2.5];
+        yield 'short string'              => [3, 'ab', MinLength::CODE_TOO_FEW_CHARS, 2];
+        yield 'empty string'              => [1, '', MinLength::CODE_TOO_FEW_CHARS, 0];
+        yield 'multibyte counts as chars' => [3, 'né', MinLength::CODE_TOO_FEW_CHARS, 2];   // 3 bytes
+        yield 'short array'               => [3, [1, 2], MinLength::CODE_TOO_FEW_ELEMENTS, 2];
+        yield 'empty array'               => [1, [], MinLength::CODE_TOO_FEW_ELEMENTS, 0];
+        yield 'short ArrayObject'         => [3, new ArrayObject([1]), MinLength::CODE_TOO_FEW_ELEMENTS, 1];
+        yield 'short Countable'           => [6, self::countableOf(5), MinLength::CODE_TOO_FEW_ELEMENTS, 5];
     }
 
     /** @return iterable<string, array{int, mixed}> */
     public static function longEnough(): iterable
     {
-        yield 'string exactly at minimum'  => [3, 'abc'];
-        yield 'longer string'              => [3, 'abcdef'];
-        yield 'multibyte string'           => [3, 'née'];
-        yield 'emoji are one char each'    => [3, '😀😀😀'];    // 3 characters, 12 bytes
-        yield 'array exactly at minimum'   => [3, [1, 2, 3]];
-        yield 'ArrayObject at minimum'     => [3, new ArrayObject([1, 2, 3])];
-        yield 'int exactly at minimum'     => [3, 3];
-        yield 'larger int'                 => [3, 12];
-        yield 'float at minimum'           => [3, 3.0];
+        yield 'string exactly at minimum' => [3, 'abc'];
+        yield 'longer string'             => [3, 'abcdef'];
+        yield 'multibyte string'          => [3, 'née'];
+        yield 'emoji are one char each'   => [3, '😀😀😀'];    // 12 bytes
+        yield 'array exactly at minimum'  => [3, [1, 2, 3]];
+        yield 'longer array'              => [3, [1, 2, 3, 4]];
+        yield 'ArrayObject at minimum'    => [3, new ArrayObject([1, 2, 3])];
+        yield 'any Countable'             => [3, self::countableOf(5)];
     }
 
-    /** @return iterable<string, array{mixed}> */
-    public static function unmeasurable(): iterable
+    /** @return iterable<string, array{mixed, string}> value, its type name */
+    public static function wrongTypes(): iterable
     {
-        yield 'true'     => [true];
-        yield 'false'    => [false];
-        yield 'stdClass' => [new \stdClass()];
+        yield 'int'      => [12, 'int'];
+        yield 'float'    => [2.5, 'float'];
+        yield 'true'     => [true, 'bool'];
+        yield 'stdClass' => [new \stdClass(), 'stdClass'];
     }
 
     #[Test]
     #[DataProvider('tooShort')]
-    public function tooShortValuesProduceOneViolation(int $min, mixed $value): void
+    public function tooShortValuesAreReportedWithTheirMeasurement(int $min, mixed $value, string $code, int $actual): void
     {
-        $violations = (new MinLength($min))->validate($value, 'field');
+        $violations = (new MinLength($min))->validate($value, 'user.name');
 
         self::assertCount(1, $violations);
-        self::assertInstanceOf(Violation::class, $violations[0]);
+        self::assertSame('user.name', $violations[0]->path);
+        self::assertSame($code, $violations[0]->code);
+        self::assertSame(['actual' => $actual, 'expected' => $min], $violations[0]->params);
     }
 
     #[Test]
@@ -72,49 +73,29 @@ final class MinLengthTest extends TestCase
     }
 
     #[Test]
-    #[DataProvider('unmeasurable')]
-    public function valuesWithNoLengthProduceAViolation(mixed $value): void
+    #[DataProvider('wrongTypes')]
+    public function valuesWithNoLengthAreATypeMismatch(mixed $value, string $type): void
     {
-        self::assertCount(1, (new MinLength(3))->validate($value, 'field'));
+        $violations = (new MinLength(3))->validate($value, 'field');
+
+        self::assertCount(1, $violations);
+        self::assertSame(MinLength::CODE_INVALID_TYPE, $violations[0]->code);
+        self::assertSame(['actual' => $type, 'expected' => 'string|countable'], $violations[0]->params);
     }
 
-    #[Test]
-    public function theViolationCarriesPathCodeAndParams(): void
-    {
-        $violation = (new MinLength(3))->validate('ab', 'user.name')[0];
-
-        self::assertSame('user.name', $violation->path);
-        self::assertSame('Minimum Length', $violation->code);
-        self::assertSame('3', $violation->params['expected']);
-    }
-
-    /**
-     * null means "no value". Reporting that is Required's job, so MinLength
-     * should skip it and let an optional field with a minimum length work.
-     * Currently null falls into the "must be countable" branch, so this fails.
-     */
     #[Test]
     public function nullIsLeftToRequired(): void
     {
         self::assertSame([], (new MinLength(3))->validate(null, 'nickname'));
     }
 
-    /**
-     * Any Countable should be measured, not just ArrayObject.
-     * Currently this is reported as "must be countable somehow", so this fails.
-     */
     #[Test]
-    public function anyCountableIsMeasured(): void
+    public function theRawValueNeverAppearsInTheViolation(): void
     {
-        $fiveItems = new class implements Countable {
-            public function count(): int
-            {
-                return 5;
-            }
-        };
+        $violation = (new MinLength(20))->validate('hunter2', 'password')[0];
 
-        self::assertSame([], (new MinLength(3))->validate($fiveItems, 'items'));
-        self::assertCount(1, (new MinLength(6))->validate($fiveItems, 'items'));
+        self::assertStringNotContainsString('hunter2', $violation->message);
+        self::assertNotContains('hunter2', $violation->params);
     }
 
     /** @return iterable<string, array{int}> */
@@ -148,5 +129,19 @@ final class MinLengthTest extends TestCase
         );
 
         self::assertSame([3, 5], array_map(static fn (MinLength $rule): int => $rule->minLength, $rules));
+    }
+
+    private static function countableOf(int $count): Countable
+    {
+        return new readonly class ($count) implements Countable {
+            public function __construct(private int $count)
+            {
+            }
+
+            public function count(): int
+            {
+                return $this->count;
+            }
+        };
     }
 }

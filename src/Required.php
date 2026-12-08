@@ -1,5 +1,5 @@
 <?php
-declare (strict_types = 1);
+declare(strict_types=1);
 /*
  *  Author: Aaron Sollman
  *  Email:  unclepong@gmail.com
@@ -10,43 +10,35 @@ declare (strict_types = 1);
 
 namespace Foamycastle\Validator;
 
-use ArrayObject;
 use Attribute;
 
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
+/**
+ * Checks that a value is present: not null, not a blank string, and not an
+ * empty array or Countable. Falsy values such as 0, '0' and false count as
+ * present.
+ */
+#[Attribute(Attribute::TARGET_PROPERTY)]
 final readonly class Required implements Rule
 {
     public const string KEY = 'required';
-    function validate(mixed $value, string $path): array
+    public const string CODE_NULL = self::KEY . '_null';
+    public const string CODE_BLANK_STRING = self::KEY . '_blank_string';
+    public const string CODE_EMPTY_COUNTABLE = self::KEY . '_empty_countable';
+
+    public function validate(mixed $value, string $path): array
     {
-        if (is_null($value)) {
-            return [
-                new Violation(
-                    "Must have a value",
-                    $path,
-                    self::KEY . "_null_value",
-                    Violation::ActualExpected(null, "non-null value")
-                )
-            ];
+        if ($value === null) {
+            return [new Violation('Must have a value.', $path, self::CODE_NULL)];
         }
-        elseif((is_array($value)||($value instanceof ArrayObject)) && count($value) === 0) {
-            return [
-                new Violation(
-                    "Must have at least one element",
-                    $path,
-                    self::KEY . "_zero_count",
-                )
-            ];
+
+        if (is_string($value) && trim($value) === '') {
+            return [new Violation('Must not be blank.', $path, self::CODE_BLANK_STRING)];
         }
-        elseif (is_string($value) && trim($value) === '') {
-            return [
-                new Violation(
-                    "String is empty",
-                    $path,
-                    self::KEY . "_zero_length_non_whitespace",
-                )
-            ];
+
+        if (is_countable($value) && count($value) === 0) {
+            return [new Violation('Must have at least one element.', $path, self::CODE_EMPTY_COUNTABLE)];
         }
+
         return [];
     }
 }

@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace Foamycastle\Validator\Tests;
 
 use ArrayObject;
-use Countable;
 use Foamycastle\Validator\Required;
-use Foamycastle\Validator\Violation;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -18,37 +16,39 @@ use SplObjectStorage;
 #[CoversClass(Required::class)]
 final class RequiredTest extends TestCase
 {
-    /** @return iterable<string, array{mixed}> */
+    /** @return iterable<string, array{mixed, string}> value, expected code */
     public static function missingValues(): iterable
     {
-        yield 'null'              => [null];
-        yield 'empty string'      => [''];
-        yield 'whitespace only'   => ["  \t\n "];
-        yield 'empty array'       => [[]];
-        yield 'empty ArrayObject' => [new ArrayObject([])];
+        yield 'null'              => [null, Required::CODE_NULL];
+        yield 'empty string'      => ['', Required::CODE_BLANK_STRING];
+        yield 'whitespace only'   => ["  \t\n ", Required::CODE_BLANK_STRING];
+        yield 'empty array'       => [[], Required::CODE_EMPTY_COUNTABLE];
+        yield 'empty ArrayObject' => [new ArrayObject([]), Required::CODE_EMPTY_COUNTABLE];
+        yield 'empty Countable'   => [new SplObjectStorage(), Required::CODE_EMPTY_COUNTABLE];
     }
 
     /** @return iterable<string, array{mixed}> */
     public static function presentValues(): iterable
     {
-        yield 'non-empty string'         => ['bob'];
-        yield 'string zero'              => ['0'];
-        yield 'int zero'                 => [0];
-        yield 'float zero'               => [0.0];
-        yield 'false'                    => [false];
-        yield 'array holding a falsy'    => [[0]];
-        yield 'non-empty ArrayObject'    => [new ArrayObject([1])];
-        yield 'object'                   => [new \stdClass()];
+        yield 'non-empty string'      => ['bob'];
+        yield 'string zero'           => ['0'];
+        yield 'int zero'              => [0];
+        yield 'float zero'            => [0.0];
+        yield 'false'                 => [false];
+        yield 'array holding a falsy' => [[0]];
+        yield 'non-empty ArrayObject' => [new ArrayObject([1])];
+        yield 'object'                => [new \stdClass()];
     }
 
     #[Test]
     #[DataProvider('missingValues')]
-    public function missingValuesProduceOneViolation(mixed $value): void
+    public function missingValuesAreReportedWithACode(mixed $value, string $code): void
     {
-        $violations = (new Required())->validate($value, 'username');
+        $violations = (new Required())->validate($value, 'user.address.zip');
 
         self::assertCount(1, $violations);
-        self::assertInstanceOf(Violation::class, $violations[0]);
+        self::assertSame($code, $violations[0]->code);
+        self::assertSame('user.address.zip', $violations[0]->path);
     }
 
     #[Test]
@@ -56,39 +56,6 @@ final class RequiredTest extends TestCase
     public function presentValuesPass(mixed $value): void
     {
         self::assertSame([], (new Required())->validate($value, 'username'));
-    }
-
-    #[Test]
-    public function thePathIsCopiedOntoTheViolation(): void
-    {
-        $violations = (new Required())->validate(null, 'user.address.zip');
-
-        self::assertSame('user.address.zip', $violations[0]->path);
-    }
-
-    /**
-     * Any empty Countable (not just ArrayObject) should count as missing.
-     * Currently only arrays and ArrayObject are checked, so this fails.
-     */
-    #[Test]
-    public function anEmptyCountableIsMissing(): void
-    {
-        $violations = (new Required())->validate(new SplObjectStorage(), 'tags');
-
-        self::assertCount(1, $violations, 'An empty Countable should be reported as missing');
-    }
-
-    /**
-     * Errors are meant to be keyed and coded, so every violation needs a code.
-     * Required currently leaves the code empty, so this fails.
-     */
-    #[Test]
-    #[DataProvider('missingValues')]
-    public function violationsCarryACode(mixed $value): void
-    {
-        $violations = (new Required())->validate($value, 'username');
-
-        self::assertNotSame('', $violations[0]->code, 'Required violations should carry a code');
     }
 
     #[Test]

@@ -10,24 +10,23 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator;
 
-use Exception;
-use JsonSerializable;
-
+/**
+ * One failed rule on one piece of data.
+ */
 final readonly class Violation
 {
     /**
-     * @param string $message
-     * @param string $path
-     * @param string $code
-     * @param array{'actual'?:string,'expected'?:string} $params
+     * @param string $message Human-readable description of the failure
+     * @param string $path Where in the data the failure happened, e.g. "user.address.zip"
+     * @param string $code Stable key for the failure, e.g. "min_length_chars"
+     * @param array<string, int|string> $params Measurements that explain the failure. Never the raw input.
      */
     public function __construct(
         public string $message,
         public string $path,
-        public string $code='',
-        public array  $params=[]
-    )
-    {
+        public string $code = '',
+        public array $params = [],
+    ) {
     }
 
     public function __toString(): string
@@ -36,20 +35,18 @@ final readonly class Violation
     }
 
     /**
-     * Form an array of actual and expected params
-     * @param string $actual
-     * @param string $expected
-     * @return array{'actual'?:string,'expected'?:string}
+     * Build the common "actual vs expected" params.
+     *
+     * Pass a measurement (a length, a count, a type name), not the value
+     * being validated, so error reports never echo user input.
+     *
+     * @return array{actual: int|string, expected: int|string}
      */
-    public static function ActualExpected(mixed $actual, mixed $expected): array
+    public static function actualExpected(int|string $actual, int|string $expected): array
     {
-        if(is_object($actual)) {
-            $actual = get_debug_type($actual);
-        }
         return [
-            'actual' => (string)$actual,
-            'expected' => (string)$expected
+            'actual' => $actual,
+            'expected' => $expected,
         ];
     }
-
 }

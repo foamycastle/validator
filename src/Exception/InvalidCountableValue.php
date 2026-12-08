@@ -1,4 +1,5 @@
 <?php
+declare(strict_types=1);
 /*
  *  Author: Aaron Sollman
  *  Email:  unclepong@gmail.com
@@ -9,10 +10,15 @@
 
 namespace Foamycastle\Validator\Exception;
 
-class InvalidCountableValue extends \Exception
+use InvalidArgumentException;
+
+/**
+ * Thrown when a rule is configured with a length or count below 1.
+ */
+final class InvalidCountableValue extends InvalidArgumentException
 {
-    public function __construct(mixed $value)
+    public function __construct(int $value)
     {
-        parent::__construct("$value is not a valid countable value");
+        parent::__construct("A minimum length must be 1 or more; got $value.");
     }
 }

@@ -23,7 +23,7 @@ class Numeric implements Rule
     public function validate(mixed $value, string $path): array
     {
         if ($value === null)  return [];
-        
+
 
         if (!is_numeric($value)) {
             $paramsArray=[];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Foamycastle\Validator\Tests;
 
 use Foamycastle\Validator\Hexadecimal;
+use Foamycastle\Validator\StringRule;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -90,7 +91,7 @@ final class HexadecimalTest extends TestCase
         $violations = (new Hexadecimal())->validate($value, 'device.id');
 
         self::assertCount(1, $violations);
-        self::assertSame(Hexadecimal::KEY_NOT_HEX, $violations[0]->code);
+        self::assertSame(Hexadecimal::key(Hexadecimal::KEY_NOT_HEX), $violations[0]->code);
         self::assertSame('device.id', $violations[0]->path);
     }
 
@@ -101,7 +102,8 @@ final class HexadecimalTest extends TestCase
         $violations = (new Hexadecimal())->validate($value, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Hexadecimal::KEY_NOT_STRING, $violations[0]->code);
+        self::assertSame(Hexadecimal::key(StringRule::INVALID_TYPE), $violations[0]->code);
+        self::assertSame(['type' => get_debug_type($value)], $violations[0]->params);
     }
 
     #[Test]
@@ -124,7 +126,7 @@ final class HexadecimalTest extends TestCase
             $violations = (new Hexadecimal())->validate('0x' . $hex, 'field');
 
             self::assertCount(1, $violations, "0x$hex should be too long");
-            self::assertSame(Hexadecimal::KEY_TOO_LONG, $violations[0]->code);
+            self::assertSame(Hexadecimal::key(Hexadecimal::KEY_TOO_LONG), $violations[0]->code);
             self::assertSame(['length' => $digits], $violations[0]->params);
             self::assertIsNotInt(hexdec($hex), "0x$hex really does overflow a PHP int");
         }
@@ -152,7 +154,7 @@ final class HexadecimalTest extends TestCase
         $violations = (new Hexadecimal($signed))->validate($tooWide, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Hexadecimal::KEY_TOO_LONG, $violations[0]->code);
+        self::assertSame(Hexadecimal::key(Hexadecimal::KEY_TOO_LONG), $violations[0]->code);
         self::assertSame(['length' => self::digits() + 1], $violations[0]->params);
     }
 
@@ -169,8 +171,31 @@ final class HexadecimalTest extends TestCase
         $violations = (new Hexadecimal())->validate($broken, 'field');
 
         self::assertCount(1, $violations);
-        self::assertSame(Hexadecimal::KEY_EXTRACT_FAILED, $violations[0]->code);
+        self::assertSame(Hexadecimal::key(StringRule::EXTRACT_FAILED), $violations[0]->code);
+        self::assertSame(['class' => 'Stringable@anonymous'], $violations[0]->params);
         self::assertStringNotContainsString('users_secret', (string) json_encode($violations[0]));
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function exactCodes(): iterable
+    {
+        yield 'not hex'      => ['xyz', 'hexadecimal_not_hex'];
+        yield 'too long'     => ['0x1' . str_repeat('0', PHP_INT_SIZE * 2), 'hexadecimal_too_long'];
+        yield 'invalid type' => [255, 'hexadecimal_invalid_type'];
+    }
+
+    /**
+     * Pins the literal codes, so a change to a constant or to key() can't
+     * silently change what callers receive.
+     */
+    #[Test]
+    #[DataProvider('exactCodes')]
+    public function codesCarryTheHexadecimalPrefix(mixed $value, string $expectedCode): void
+    {
+        $violations = (new Hexadecimal())->validate($value, 'field');
+
+        self::assertCount(1, $violations);
+        self::assertSame($expectedCode, $violations[0]->code);
     }
 
     #[Test]

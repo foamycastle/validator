@@ -14,13 +14,11 @@ use Foamycastle\Validator\Rule;
 use Stringable;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
-class Hexadecimal implements Rule
+class Hexadecimal extends StringRule
 {
     public const string KEY = 'hexadecimal';
-    public const string KEY_NOT_STRING = self::KEY.'_not_string';
-    public const string KEY_NOT_HEX = self::KEY.'_not_hex';
-    public const string KEY_TOO_LONG = self::KEY.'_too_long';
-    public const string KEY_EXTRACT_FAILED = self::KEY.'_extraction_failed';
+    public const string KEY_NOT_HEX = 'not_hex';
+    public const string KEY_TOO_LONG = 'too_long';
 
     public function __construct(private bool $signed=false)
     {
@@ -29,30 +27,24 @@ class Hexadecimal implements Rule
     /**
      * @inheritDoc
      */
-    public function validate(mixed $value, string $path): array
+    public function validateThis(mixed $value, string $path): array
     {
-        if($value === null) return [];
-
-        if (!is_string($value) && !($value instanceof Stringable)) {
-            return [new Violation("hexadecimal value must be a string or an instance of Stringable",$path,self::KEY_NOT_STRING)];
-        }
-
-        try{
-            $value = (string)$value;
-        }catch (\Exception | \Error){
-            return [new Violation("string extraction failed",$path,self::KEY_EXTRACT_FAILED,['class'=>get_debug_type($value)])];
-        }
-
 
         if(strtolower(substr($value,0,2))=='0x') {
             //in this block, the '0x' signifies an integer
             //check the length to see if it exceeds PHP's upper limit
             $value = substr($value,2);
 
+            //attempt to match hex characters
             if (preg_match('/^[0-9a-f]+\z/i',$value)!=1) {
-                //in this block, check the actual chars to match them to hex
-                //the assumption at this point is that this is a hash string, not an integer
-                return [new Violation('contains non-hexadecimal characters',$path,self::KEY_NOT_HEX)];
+                //chars not matched, return a violation
+                return [
+                    self::violation(
+                        'contains non-hexadecimal characters',
+                        $path,
+                        self::KEY_NOT_HEX
+                    )
+                ];
             }
 
             //strip leading zeroes
@@ -79,13 +71,28 @@ class Hexadecimal implements Rule
             if (
                 $maxIntSize < $hexLength || ($hexLength===$maxIntSize && stripos('01234567', $value[0])===false)
             ){
-                return [new Violation("Too many hexadecimal characters in data to be valid integer",$path,self::KEY_TOO_LONG,['length'=>$hexLength])];
+                //the `$hexLength` is greater than the max amount of chars an integer would have; not valid
+                return [
+                    self::violation(
+                        "Too many hexadecimal characters in data to be valid integer",
+                        $path,
+                        self::KEY_TOO_LONG,
+                        ['length'=>$hexLength]
+                    )
+                ];
             }
 
-        }elseif (preg_match('/^[0-9a-f]+\z/i',$value)!=1) {
+        }
+        elseif (preg_match('/^[0-9a-f]+\z/i',$value)!=1) {
             //in this block, check the actual chars to match them to hex
             //the assumption at this point is that this is a hash string, not an integer
-            return [new Violation('contains non-hexadecimal characters',$path,self::KEY_NOT_HEX)];
+            return [
+                self::violation(
+                    'contains non-hexadecimal characters',
+                    $path,
+                    self::KEY_NOT_HEX
+                )
+            ];
         }
 
         return [];

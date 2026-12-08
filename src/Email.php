@@ -15,7 +15,7 @@ use Stringable;
 use Throwable;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
-class Email extends StringRule
+final readonly class Email extends StringRule
 {
     public const string KEY = 'email';
     public const string KEY_EMAIL_MALFORMED = 'malformed';

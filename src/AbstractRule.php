@@ -11,7 +11,7 @@ namespace Foamycastle\Validator;
 
 use Foamycastle\Validator\Rule;
 
-abstract class AbstractRule implements Rule
+abstract readonly class AbstractRule implements Rule
 {
 
     final static public function key(string $append): string

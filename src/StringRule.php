@@ -13,7 +13,7 @@ use Foamycastle\Validator\Rule;
 use Stringable;
 use Throwable;
 
-abstract class StringRule extends AbstractRule
+abstract readonly class StringRule extends AbstractRule
 {
 
     public const string EXTRACT_FAILED = "extract_failed";

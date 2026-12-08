@@ -21,7 +21,7 @@ use Foamycastle\Validator\Exception\InvalidCountableValue;
  * optional field can still carry a minimum length.
  */
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
-final readonly class MinLength implements Rule
+final readonly class MinLength extends StringRule
 {
     public const string KEY = 'min_length';
     public const string CODE_TOO_FEW_CHARS = self::KEY . '_chars';
@@ -35,7 +35,7 @@ final readonly class MinLength implements Rule
         }
     }
 
-    public function validate(mixed $value, string $path): array
+    public function validateThis(mixed $value, string $path): array
     {
         if ($value === null) {
             return [];

@@ -14,7 +14,7 @@ use Stringable;
 use Throwable;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
-class Alphanumeric extends StringRule
+final readonly class Alphanumeric extends StringRule
 {
 
     public const string KEY = 'alphanumeric';

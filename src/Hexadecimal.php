@@ -14,7 +14,7 @@ use Foamycastle\Validator\Rule;
 use Stringable;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
-class Hexadecimal extends StringRule
+final readonly class Hexadecimal extends StringRule
 {
     public const string KEY = 'hexadecimal';
     public const string KEY_NOT_HEX = 'not_hex';

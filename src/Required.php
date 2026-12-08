@@ -17,7 +17,7 @@ use Attribute;
  * empty array or Countable. Falsy values such as 0, '0' and false count as
  * present.
  */
-#[Attribute(Attribute::TARGET_PROPERTY)]
+#[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class Required implements Rule
 {
     public const string KEY = 'required';

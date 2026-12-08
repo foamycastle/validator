@@ -14,7 +14,7 @@ use Stringable;
 use Throwable;
 use function Sodium\add;
 
-#[Attribute(Attribute::TARGET_PROPERTY | Attribute::TARGET_METHOD)]
+#[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class IPv4 extends StringRule
 {
 
@@ -49,8 +49,37 @@ final readonly class IPv4 extends StringRule
 
     protected function validateThis(mixed $value, string $path): array
     {
+        //run an initial attempt at filtration
+        if(filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)===false) {
+            return [
+                self::violation(
+                    "malformed IPv4 address does not convert to an integer",
+                    $path,
+                    self::KEY_INVALID_FORMAT
+                )
+            ];
+        }
 
-        return [];
+        foreach ($this->rangeTable() as $item /** @var $item array{'key':string,'prefix':int,'network':string} */) {
+
+            if($this->rangeCheck($value,$item['prefix'],$item['network'])){
+                return $this->isAllowed($item['key']) ? [] :[
+                    self::violation(
+                        "ipv4 falls into a disallowed range",
+                        $path,
+                        $item['key']
+                    )
+                ];
+            }
+        }
+
+        return $this->allowPublic ? [] :[
+            self::violation(
+                "public address not allowed",
+                $path,
+                self::KEY_PUBLIC,
+            )
+        ];
     }
     private function rangeCheck($ip, $prefix, $network):bool
     {
@@ -88,7 +117,7 @@ final readonly class IPv4 extends StringRule
             [
                 'key'=>self::KEY_LINKLOCAL,
                 'prefix'=>16,
-                'network'=>'192.254.0.0',
+                'network'=>'169.254.0.0',
             ],
             [
                 'key'=>self::KEY_DOCUMENTATION,
@@ -121,16 +150,32 @@ final readonly class IPv4 extends StringRule
                 'network'=>'0.0.0.0',
             ],
             [
-                'key'=>self::KEY_RESERVED,
-                'prefix'=>4,
-                'network'=>'240.0.0.0',
-            ],
-            [
                 'key'=>self::KEY_BROADCAST,
                 'prefix'=>32,
                 'network'=>'255.255.255.255',
             ],
+            [
+                'key'=>self::KEY_RESERVED,
+                'prefix'=>4,
+                'network'=>'240.0.0.0',
+            ]
 
         ];
     }
+    private function isAllowed(string $key):bool
+    {
+        return match ($key){
+            self::KEY_BENCHMARKING => $this->allowBenchMarking,
+            self::KEY_BROADCAST => $this->allowBroadcast,
+            self::KEY_LINKLOCAL => $this->allowLinkLocal,
+            self::KEY_PRIVATE => $this->allowPrivate,
+            self::KEY_DOCUMENTATION => $this->allowDocumentation,
+            self::KEY_MULTICAST => $this->allowMulticast,
+            self::KEY_PUBLIC => $this->allowPublic,
+            self::KEY_RESERVED => $this->allowReserved,
+            self::KEY_NAT => $this->allowNat,
+            self::KEY_LOOPBACK => $this->allowLoopback
+        };
+    }
+
 }

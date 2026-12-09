@@ -28,7 +28,7 @@ final readonly class MinLength extends AbstractRule
     public const string INVALID_TYPE = 'invalid_type';
     public const string TOO_FEW_ELEMENTS = 'toofew_elements';
 
-    public function __construct(public int $minLength)
+    public function __construct(public int $minLength, public string $encoding='UTF-8')
     {
         if ($minLength < 1) {
             throw new InvalidCountableValue($minLength);
@@ -42,7 +42,7 @@ final readonly class MinLength extends AbstractRule
         }
 
         if (is_string($value)) {
-            $length = mb_strlen($value);
+            $length = mb_strlen($value,$this->encoding);
             if ($length < $this->minLength) {
                 return [
                     self::violation(

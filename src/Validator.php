@@ -28,6 +28,30 @@ class Validator
 
 
     /**
+     * Does the work of decide what is in an object and what is an array
+     * @param mixed $value
+     * @param string $path
+     * @param SplObjectStorage $progress
+     * @return array|Violation[]
+     */
+    private static function validateValue(mixed $value, string $path, SplObjectStorage $progress):array
+    {
+        //object validation branch
+        if(is_object($value)) {
+            return $progress->contains($value) ? [] : self::validateObject($value, $path, $progress);
+        }
+
+        //array validation branch
+        if(is_array($value)) {
+            $violations = [];
+            foreach ($value as $key => $element) {
+                array_push($violations, ...self::validateValue($element, $path.".".$key, $progress));
+            }
+            return $violations;
+        }
+        return [];
+    }
+    /**
      * Cycle through the object's properties and validate them one at a time, recursing into object properties
      * @param object $data
      * @param string $prefix
@@ -63,8 +87,8 @@ class Validator
 
             //if the property is an object, that object becomes the new focus of a recursive call
             //prevent validating the same object twice with `!$progress->contain()` call
-            if ($property->getAttributes(Valid::class) !== [] && is_object($propValue) && !$progress->contains($propValue)) {
-                array_push($violations, ...self::validateObject($propValue, $path, $progress));
+            if ($property->getAttributes(Valid::class) !== []) {
+                array_push($violations, ...self::validateValue($propValue, $path, $progress));
             }
 
         }

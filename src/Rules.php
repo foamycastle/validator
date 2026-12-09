@@ -1,0 +1,178 @@
+<?php
+declare(strict_types=1);
+/*
+ *  Author: Aaron Sollman
+ *  Email:  unclepong@gmail.com
+ *  Date:   12/09/26
+ *  Time:   12:31
+*/
+
+
+namespace Foamycastle\Validator;
+
+final readonly class Rules implements Rule
+{
+    private function __construct(private array $rules=[])
+    {
+    }
+
+    /**
+     * Create a new rules object
+     * @return self
+     */
+    public static function create():self
+    {
+        return new self;
+    }
+
+    /**
+     * mutate the ruleset
+     * @param Rule $rule
+     * @return self
+     */
+    private function with(Rule $rule):self
+    {
+        return new self([...$this->rules, $rule]);
+    }
+
+    /**
+     * Cycle through the collected rules and validate each one
+     * @param mixed $value
+     * @param string $path
+     * @return array|Violation[]
+     */
+    public function validate(mixed $value, string $path): array
+    {
+        $violations = [];
+        foreach ($this->rules as $rule) {
+            array_push($violations, ...$rule->validate($value, $path));
+        }
+        return $violations;
+    }
+
+    /**
+     * Initiate the string of validation
+     * @param mixed $value
+     * @param string $path
+     * @return ValidationResult
+     */
+    public function check(mixed $value, string $path=''): ValidationResult
+    {
+        return new ValidationResult($this->validate($value, $path));
+    }
+
+    /**
+     * @param Rule ...$rules
+     * @return self
+     */
+    public function each(Rule ...$rules):self
+    {
+        return $this->with(new Each(...$rules));
+    }
+
+    /**
+     * Set a generic rule
+     * @param Rule $rule
+     * @return self
+     */
+    public function rule(Rule $rule):self
+    {
+        return $this->with($rule);
+    }
+
+    /**
+     * Validate a UUID string
+     * @param ...$flags
+     * @return self
+     * @throws Exception\InvalidUUIDVariant
+     * @throws Exception\InvalidUUIDVersion
+     */
+    public function uuid(...$flags):self
+    {
+        return $this->with(new UUID(...$flags));
+    }
+
+    /**
+     * Require a value to be present
+     * @return self
+     */
+    public function required():self
+    {
+        return $this->with(new Required());
+    }
+
+    /**
+     * Test if a value is numeric
+     * @return self
+     */
+    public function numeric():self{
+        return $this->with(new Numeric());
+    }
+
+    /**
+     * Test for a valid email
+     * @param bool $allowUnicode
+     * @return self
+     */
+    public function email(bool $allowUnicode=false):self{
+        return $this->with(new Email($allowUnicode));
+    }
+
+    /**
+     * Test for a valid hexadecimal string
+     * @param bool $signed
+     * @return self
+     */
+    public function hexadecimal(bool $signed=false):self
+    {
+        return $this->with(new Hexadecimal($signed));
+    }
+
+    /**
+     * Test if a value is alphanumeric
+     * @return self
+     */
+    public function alphanumeric():self{
+        return $this->with(new Alphanumeric());
+    }
+
+    /**
+     * Test if a string of characters or a countable has a minimum length
+     * @param int $length
+     * @param string $encoding
+     * @return self
+     * @pa
+     */
+    public function minlength(int $length, string $encoding='UTF-8'):self{
+
+        //verify supplied encoding is supported
+        if(!in_array($encoding, mb_list_encodings())){
+            throw new \InvalidArgumentException("Encoding '$encoding' no supported");
+        }
+        return $this->with(new MinLength($length, $encoding));
+    }
+
+    /**
+     * Tests if strings or countables have exceeded a maximum in length
+     * @param int $length
+     * @param string $encoding
+     * @return self
+     */
+    public function maxlength(int $length, string $encoding="UTF-8"):self{
+
+        //verify supplied encoding is real
+        if(!in_array($encoding, mb_list_encodings())){
+            throw new \InvalidArgumentException("Encoding '$encoding' no supported");
+        }
+        return $this->with(new MaxLength($length, $encoding));
+    }
+
+    /**
+     * Validation of an IPv4 address
+     * @param ...$flags
+     * @return self
+     */
+    public function ipv4(...$flags):self{
+        return $this->with(new IPv4(...$flags));
+    }
+}

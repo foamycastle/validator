@@ -17,6 +17,38 @@ use SplObjectStorage;
 class Validator
 {
     /**
+     * @var array<class-string, list<array{property: ReflectionProperty, rules: list<Rule>, valid: bool}>>
+     */
+    private static array $plans;
+
+    private static function plan(object $data):array
+    {
+        return self::$plans[$data::class] ??= self::buildPlan(new ReflectionClass($data));
+    }
+
+    public static function clearCache():void
+    {
+        self::$plans = [];
+    }
+
+    private static function buildPlan(ReflectionClass $class):array
+    {
+        $plan=[];
+        foreach (self::getAncestorProperties($class) as $property) {
+            if($property->isStatic()) continue;
+            $plan[]=[
+                'property' => $property,
+                'rules' => array_map(
+                    static fn (ReflectionAttribute $a):Rule => $a->newInstance(),
+                    $property->getAttributes(Rule::class, ReflectionAttribute::IS_INSTANCEOF)
+                ),
+                'valid' => $property->getAttributes(Valid::class) !== []
+            ];
+        }
+        return $plan;
+    }
+
+    /**
      * Traverse the flat properties of an object including inherited private properties
      * @param object $data
      * @return ValidationResult
@@ -63,35 +95,21 @@ class Validator
         $progress->attach($data);
         $violations = [];
 
-        foreach (self::getAncestorProperties(new ReflectionClass($data)) as $property) {
+        foreach(self::plan($data) as $step){
 
-            //skip static properties
-            if($property->isStatic()) continue;
-
-            //build the path
-            $path = $prefix ==''?$property->getName() : $prefix .".". $property->getName();
-
-            //get the Rule::class attributes of the property
-            $ruleAttrs = $property->getAttributes(Rule::class, ReflectionAttribute::IS_INSTANCEOF);
-
-            //establish a null value for uninitialized properties, and get the value of init'd props
+            $property = $step['property'];
+            $path = $prefix == "" ? $property->getName() : $prefix . "." . $property->getName();
             $propValue = $property->isInitialized($data) ? $property->getValue($data) : null;
 
-            //cycle through the Rule::class attrs one at a time and call the validator method on each
-            foreach ($ruleAttrs as $attr) {
-                $attrInstance = $attr->newInstance();
-
-                //this line runs the validation method and returns the violations, if any
-                array_push($violations, ...$attrInstance->validate($propValue, $path));
+            foreach($step['rules'] as $rule){
+                array_push($violations, ...$rule->validate($propValue, $path));
             }
 
-            //if the property is an object, that object becomes the new focus of a recursive call
-            //prevent validating the same object twice with `!$progress->contain()` call
-            if ($property->getAttributes(Valid::class) !== []) {
+            if($step['valid']){
                 array_push($violations, ...self::validateValue($propValue, $path, $progress));
             }
-
         }
+
         $progress->detach($data);
         return $violations;
     }
@@ -99,7 +117,7 @@ class Validator
     /**
      * Collect all ancestor private properties that are not available through an ordinary `reflection->getProperties()` call
      * @param ReflectionClass $reflection
-     * @return array
+     * @return list<ReflectionProperty>
      */
     private static function getAncestorProperties(ReflectionClass $reflection): array
     {
@@ -111,4 +129,5 @@ class Validator
 
         return $properties;
     }
+
 }

@@ -9,6 +9,9 @@ use Foamycastle\Validator\Exception\InvalidCountableValue;
 use Foamycastle\Validator\IPv4;
 use Foamycastle\Validator\MinLength;
 use Foamycastle\Validator\Required;
+use Foamycastle\Validator\Tests\Fixtures\ChildRedeclaringRules;
+use Foamycastle\Validator\Tests\Fixtures\HasPrivateRule;
+use Foamycastle\Validator\Tests\Fixtures\ParentWithPrivateRules;
 use Foamycastle\Validator\Tests\Fixtures\ParentWithRules;
 use Foamycastle\Validator\ValidationResult;
 use Foamycastle\Validator\Validator;
@@ -182,6 +185,74 @@ final class ValidatorTest extends TestCase
 
         self::assertSame(['required_null'], $result->codes());
         self::assertSame(['inheritedProtected'], self::paths($result));
+    }
+
+    #[Test]
+    public function aParentsPrivatePropertiesAreValidated(): void
+    {
+        $paths = self::paths(Validator::validate(new ParentWithPrivateRules()));
+
+        self::assertContains('parentSecret', $paths);
+    }
+
+    #[Test]
+    public function aGrandparentsPrivatePropertiesAreValidated(): void
+    {
+        $fromParent = self::paths(Validator::validate(new ParentWithPrivateRules()));
+        $fromChild = self::paths(Validator::validate(new ChildRedeclaringRules()));
+
+        self::assertContains('grandparentSecret', $fromParent);
+        self::assertContains('grandparentSecret', $fromChild);
+        self::assertContains('parentSecret', $fromChild);
+    }
+
+    #[Test]
+    public function anAncestorsPrivateStaticPropertiesAreSkipped(): void
+    {
+        $paths = self::paths(Validator::validate(new ChildRedeclaringRules()));
+
+        self::assertNotContains('grandparentStatic', $paths);
+    }
+
+    #[Test]
+    public function eachInheritedPropertyIsValidatedOnce(): void
+    {
+        $counts = array_count_values(self::paths(Validator::validate(new ChildRedeclaringRules())));
+
+        self::assertSame(1, $counts['parentSecret']);
+        self::assertSame(1, $counts['grandparentSecret']);
+    }
+
+    #[Test]
+    public function samePrivateNamesInParentAndChildAreBothValidated(): void
+    {
+        // The parent's 'p' and the child's 'c' are separate properties, both too short.
+        $result = Validator::validate(new ChildRedeclaringRules());
+
+        $shadowed = $result->forPath('shadowed');
+        self::assertCount(2, $shadowed);
+        self::assertSame(['min_length_toofew_chars', 'min_length_toofew_chars'], array_map(
+            static fn ($violation): string => $violation->code,
+            $shadowed,
+        ));
+    }
+
+    #[Test]
+    public function aRedeclaredPropertyLosesTheParentsRule(): void
+    {
+        self::assertContains('redeclared', self::paths(Validator::validate(new ParentWithPrivateRules())));
+        self::assertNotContains('redeclared', self::paths(Validator::validate(new ChildRedeclaringRules())));
+    }
+
+    #[Test]
+    public function aTraitsPrivatePropertiesAreValidated(): void
+    {
+        $result = Validator::validate(new class {
+            use HasPrivateRule;
+        });
+
+        self::assertSame(['required_null'], $result->codes());
+        self::assertSame(['fromTrait'], self::paths($result));
     }
 
     #[Test]

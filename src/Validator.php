@@ -12,30 +12,64 @@ namespace Foamycastle\Validator;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionProperty;
+use SplObjectStorage;
 
 class Validator
 {
+    /**
+     * Traverse the flat properties of an object including inherited private properties
+     * @param object $data
+     * @return ValidationResult
+     */
     public static function validate(object $data):ValidationResult
     {
-        $reflection = new ReflectionClass(get_class($data));
-        $properties = self::getAncestorProperties($reflection);
-        $path = $prefix = '';
+        return new ValidationResult(self::validateObject($data,'', new SplObjectStorage()));
+    }
+
+
+    /**
+     * Cycle through the object's properties and validate them one at a time, recursing into object properties
+     * @param object $data
+     * @param string $prefix
+     * @param SplObjectStorage $progress
+     * @return list<Violation>
+     */
+    private static function validateObject(object $data, string $prefix, SplObjectStorage $progress):array
+    {
+        $progress->attach($data);
         $violations = [];
-        $resultCache=[];
 
+        foreach (self::getAncestorProperties(new ReflectionClass($data)) as $property) {
 
-        foreach ($properties as $property) {
+            //skip static properties
             if($property->isStatic()) continue;
+
+            //build the path
             $path = $prefix ==''?$property->getName() : $prefix .".". $property->getName();
-            $attrs = $property->getAttributes(Rule::class, ReflectionAttribute::IS_INSTANCEOF);
+
+            //get the Rule::class attributes of the property
+            $ruleAttrs = $property->getAttributes(Rule::class, ReflectionAttribute::IS_INSTANCEOF);
+
+            //establish a null value for uninitialized properties, and get the value of init'd props
             $propValue = $property->isInitialized($data) ? $property->getValue($data) : null;
-            foreach ($attrs as $attr) {
+
+            //cycle through the Rule::class attrs one at a time and call the validator method on each
+            foreach ($ruleAttrs as $attr) {
                 $attrInstance = $attr->newInstance();
+
+                //this line runs the validation method and returns the violations, if any
                 array_push($violations, ...$attrInstance->validate($propValue, $path));
             }
 
+            //if the property is an object, that object becomes the new focus of a recursive call
+            //prevent validating the same object twice with `!$progress->contain()` call
+            if ($property->getAttributes(Valid::class) !== [] && is_object($propValue) && !$progress->contains($propValue)) {
+                array_push($violations, ...self::validateObject($propValue, $path, $progress));
+            }
+
         }
-        return new ValidationResult($violations);
+        $progress->detach($data);
+        return $violations;
     }
 
     /**

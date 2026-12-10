@@ -47,6 +47,7 @@ final class RulesTest extends TestCase
         yield 'username'      => [Rules::create()->username(reserved: ['owner']), 'Owner', 'username_reserved_name', 'admin'];
         yield 'in'            => [Rules::create()->in(['draft', 'published']), 'deleted', 'in_not_allowed', 'draft'];
         yield 'range'         => [Rules::create()->range(1, 10), '11', 'range_above', '10'];
+        yield 'integer'       => [Rules::create()->integer(), '4.5', 'integer_has_fraction', '4'];
         yield 'each'          => [Rules::create()->each(new Email()), ['bad'], 'email_malformed', ['a@b.co']];
         yield 'rule (custom)' => [Rules::create()->rule(new Required()), '', 'required_blank_string', 'x'];
     }

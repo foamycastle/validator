@@ -194,4 +194,14 @@ final readonly class Rules implements Rule
     public function username(...$flags):self{
         return $this->with(new Username(...$flags));
     }
+
+    /**
+     * Validate an item exists in a given list
+     * @param array $values
+     * @return self
+     */
+    public function in(array $values):self
+    {
+        return $this->with(new In($values));
+    }
 }

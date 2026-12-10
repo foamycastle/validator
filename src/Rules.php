@@ -15,6 +15,7 @@ use Foamycastle\Validator\Rule\Each;
 use Foamycastle\Validator\Rule\Email;
 use Foamycastle\Validator\Rule\Hexadecimal;
 use Foamycastle\Validator\Rule\In;
+use Foamycastle\Validator\Rule\Integer;
 use Foamycastle\Validator\Rule\IPv4;
 use Foamycastle\Validator\Rule\MaxLength;
 use Foamycastle\Validator\Rule\MinLength;
@@ -229,5 +230,14 @@ final readonly class Rules implements Rule
     public function range(int|float|null $min=null, int|float|null $max=null):self
     {
         return $this->with(new Range($min, $max));
+    }
+
+    /**
+     * Validate that a value is an integer
+     * @return self
+     */
+    public function integer():self
+    {
+        return $this->with(new Integer);
     }
 }

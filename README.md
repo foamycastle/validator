@@ -229,6 +229,7 @@ $result->isValid();
 | `hexadecimal(bool $signed = false)` | `#[Hexadecimal(...)]` |
 | `uuid(version: ..., variant: ...)` | `#[UUID(...)]` |
 | `ipv4(allowPrivate: false, ...)` | `#[IPv4(...)]` |
+| `password(minLength: 12, ...)` | `#[Password(...)]` |
 | `each(Rule ...$rules)` | `#[Each(...)]` |
 | `rule(Rule $rule)` | any rule object, including your own or another chain |
 
@@ -238,7 +239,7 @@ Shared conventions:
 
 - **`null` passes every rule except `Required`.** A rule only checks values that are present; whether a value must be present is `Required`'s job. So an optional field can still have, say, a minimum length.
 - **Nothing is trimmed.** `' 42'` and `"a@b.co\n"` are checked exactly as given.
-- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric` and `UUID`.
+- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric`, `Password` and `UUID`.
 - **Every attribute is repeatable**, except `#[Valid]`.
 
 | Rule | Checks | Codes |
@@ -252,6 +253,7 @@ Shared conventions:
 | `Hexadecimal(bool $signed = false)` | Only hex digits. Without a prefix, any length passes (for hashes and IDs). With a `0x`/`0X` prefix, the value must also fit in a PHP integer: unsigned up to `PHP_INT_MAX`, or with `signed: true`, any value of up to 16 digits (8 on 32-bit PHP), read as two's complement. | `hexadecimal_not_hex`, `hexadecimal_too_long` |
 | `UUID(int\|string\|null $version = null, ?int $variant = null)` | A UUID, with or without hyphens (but not a mix). Optionally a specific version (`0`–`15`, or one hex digit such as `'a'`) and variant (`UUID::VARIANT_NCS`, `UUID::VARIANT_RFC` or `UUID::VARIANT_MICROSOFT`). | `uuid_invalid_chars`, `uuid_segmentation`, `uuid_version_mismatch`, `uuid_variant_mismatch` |
 | `IPv4(...)` | A dotted-decimal IPv4 address, using PHP's `FILTER_VALIDATE_IP`: no leading zeros, shorthand, hex, whitespace, CIDR suffix or port. Optional range checks, below. | `ipv4_invalid_format`, plus one code per range |
+| `Password(...)` | A length range and up to four character requirements, reporting every one that fails. See [Password](#password), below. | `password_too_short`, `password_too_long`, `password_no_lowercase`, `password_no_uppercase`, `password_no_digit`, `password_no_symbol`, `password_invalid_encoding` |
 | `Each(Rule ...$rules)` | Runs its rules on every element of an array. See [Arrays of plain values](#arrays-of-plain-values-each). | `each_invalid_type` |
 | `Valid` | Not a rule: a marker telling the `Validator` to validate the object or array a property holds. See [Nested objects](#nested-objects-valid). | none |
 
@@ -281,6 +283,42 @@ For a "public addresses only" check, set every flag except `allowPublic` to `fal
 
 `192.0.0.0/24` (IETF protocol assignments) and `192.88.99.0/24` (the deprecated 6to4 relay) aren't in the range table yet, so they currently count as public.
 
+### Password
+
+`Password` checks a password against a length range and four character requirements. Unlike most rules, it reports **every** requirement that fails, not just the first, so a user can fix everything at once:
+
+```php
+#[Password]
+public ?string $password = null;
+
+// 'abc' gets: password_too_short, password_no_uppercase, password_no_digit, password_no_symbol
+```
+
+| Option | Default | Fails with |
+|---|---|---|
+| `minLength` | `8` | `password_too_short`, with `params: ['min' => 8]` |
+| `maxLength` | `64` | `password_too_long`, with `params: ['max' => 64]` |
+| `reqUpper` | `true` | `password_no_uppercase`: no uppercase letter (`\p{Lu}`, so `É` counts) |
+| `reqLower` | `true` | `password_no_lowercase`: no lowercase letter (`\p{Ll}`, so `é` counts) |
+| `reqNumber` | `true` | `password_no_digit`: no decimal digit, in any script (`\p{Nd}`, so `٣` counts) |
+| `reqSymbol` | `true` | `password_no_symbol`: nothing that isn't a letter or a digit. A space or an emoji counts. |
+
+```php
+#[Password(minLength: 12, reqSymbol: false)]
+public ?string $password = null;
+
+// A length-only policy, as current guidance (NIST SP 800-63B) recommends:
+#[Password(minLength: 12, maxLength: 128, reqUpper: false, reqLower: false, reqNumber: false, reqSymbol: false)]
+public ?string $passphrase = null;
+```
+
+- **Length is counted in characters**, not bytes: `é` is one character. The rule always uses UTF-8, whatever `default_charset` or `mb_internal_encoding()` is set to.
+- **A password that isn't valid UTF-8** gets a single `password_invalid_encoding` instead of failing every other check.
+- **Violations never contain the password or its length.** The length violations only carry the limit (`['min' => 8]`), because a password's exact length makes it easier to guess.
+- **Nothing is trimmed**, so spaces count, and passphrases work.
+- **bcrypt only uses the first 72 bytes.** `password_hash()` with `PASSWORD_DEFAULT` silently ignores anything after that, and `maxLength` counts characters, not bytes: 64 three-byte characters are 192 bytes. If you hash with bcrypt, keep that in mind when choosing `maxLength`.
+- **It only sees the password.** It can't check that a password doesn't contain the username, or that it isn't a known breached password.
+
 ## Mistakes in rule declarations throw
 
 A rule declared with impossible arguments is a bug in your code, not bad input, so it throws an exception instead of becoming a violation. With attributes, this happens when the class is first validated; with `Rules`, when the chain is built.
@@ -290,6 +328,7 @@ A rule declared with impossible arguments is a bug in your code, not bad input, 
 | `MinLength(0)` or less | `Exception\InvalidCountableValue` |
 | `UUID('g')`, `UUID(16)` | `Exception\InvalidUUIDVersion` |
 | `UUID(variant: 7)` | `Exception\InvalidUUIDVariant` |
+| `Password(minLength: 0)`, or a `maxLength` below the `minLength` | `ValueError` |
 | `Each()` with no rules | `Exception\NoRulesGiven` |
 | `Each(new Valid())`, or an option of the wrong type | `TypeError` |
 

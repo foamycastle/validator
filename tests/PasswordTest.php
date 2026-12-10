@@ -23,7 +23,7 @@ final class PasswordTest extends TestCase
     public static function strongPasswords(): iterable
     {
         yield 'exactly 8 characters'     => ['Abcdef1!'];
-        yield 'exactly 32 characters'    => [str_repeat('Aa1!', 8)];
+        yield 'exactly 64 characters'    => [str_repeat('Aa1!', 16)];
         yield 'space as the symbol'      => ['Abcdef 1'];
         yield 'accented letters'         => ['Éabcdé1!'];
         yield 'Arabic-Indic digit'       => ['Abcdef٣!'];
@@ -41,7 +41,7 @@ final class PasswordTest extends TestCase
     public static function oneRequirementMissing(): iterable
     {
         yield 'too short'    => ['Abcde1!', 'password_too_short'];
-        yield 'too long'     => [str_repeat('Aa1!', 8) . 'A', 'password_too_long'];
+        yield 'too long'     => [str_repeat('Aa1!', 16) . 'A', 'password_too_long'];
         yield 'no lowercase' => ['ABCDEF1!', 'password_no_lowercase'];
         yield 'no uppercase' => ['abcdef1!', 'password_no_uppercase'];
         yield 'no digit'     => ['Abcdefg!', 'password_no_digit'];
@@ -77,8 +77,8 @@ final class PasswordTest extends TestCase
         // 8 characters, 12 bytes: long enough.
         self::assertSame([], (new Password())->validate('Éééé1!Ab', 'password'));
 
-        // 32 characters, 64 bytes: not too long.
-        self::assertSame([], (new Password())->validate(str_repeat('Éé1!', 8), 'password'));
+        // 64 characters, 96 bytes: not too long.
+        self::assertSame([], (new Password())->validate(str_repeat('Éé1!', 16), 'password'));
     }
 
     #[Test]
@@ -92,10 +92,10 @@ final class PasswordTest extends TestCase
     public function lengthViolationsCarryOnlyTheLimit(): void
     {
         $short = (new Password())->validate('Ab1!', 'password')[0];
-        $long = (new Password())->validate(str_repeat('Aa1!', 9), 'password')[0];
+        $long = (new Password())->validate(str_repeat('Aa1!', 17), 'password')[0];
 
         self::assertSame(['min' => 8], $short->params);
-        self::assertSame(['max' => 32], $long->params);
+        self::assertSame(['max' => 64], $long->params);
     }
 
     #[Test]

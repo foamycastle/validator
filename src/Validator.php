@@ -21,11 +21,20 @@ class Validator
      */
     private static array $plans;
 
+    /**
+     * Return stored plans or return newly built plans to the `validateObject()` method
+     * @param object $data
+     * @return array
+     */
     private static function plan(object $data):array
     {
         return self::$plans[$data::class] ??= self::buildPlan(new ReflectionClass($data));
     }
 
+    /**
+     * Clear all plans
+     * @return void
+     */
     public static function clearCache():void
     {
         self::$plans = [];

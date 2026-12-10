@@ -24,6 +24,7 @@ use Foamycastle\Validator\Rule\Numeric;
 use Foamycastle\Validator\Rule\Password;
 use Foamycastle\Validator\Rule\Range;
 use Foamycastle\Validator\Rule\Required;
+use Foamycastle\Validator\Rule\Slug;
 use Foamycastle\Validator\Rule\Username;
 use Foamycastle\Validator\Rule\UUID;
 
@@ -251,5 +252,15 @@ final readonly class Rules implements Rule
     public function enum(string $enumClass):self
     {
         return $this->with(new Enum($enumClass));
+    }
+
+    /**
+     * Validate the content of a slug
+     * @param ...$flags
+     * @return self
+     */
+    public function slug(...$flags):self
+    {
+        return $this->with(new Slug(...$flags));
     }
 }

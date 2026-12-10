@@ -9,7 +9,6 @@
 
 namespace Foamycastle\Validator;
 
-use Foamycastle\Validator\Rule;
 use Stringable;
 use Throwable;
 

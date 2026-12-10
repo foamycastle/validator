@@ -44,6 +44,7 @@ final class RulesTest extends TestCase
         yield 'uuid'          => [Rules::create()->uuid(version: 4), self::V7, 'uuid_version_mismatch', self::V4];
         yield 'ipv4'          => [Rules::create()->ipv4(allowPrivate: false), '10.0.0.1', 'ipv4_private', '8.8.8.8'];
         yield 'password'      => [Rules::create()->password(minLength: 10), 'Abcdef1!', 'password_too_short', 'Abcdefgh1!'];
+        yield 'username'      => [Rules::create()->username(reserved: ['owner']), 'Owner', 'username_reserved_name', 'admin'];
         yield 'each'          => [Rules::create()->each(new Email()), ['bad'], 'email_malformed', ['a@b.co']];
         yield 'rule (custom)' => [Rules::create()->rule(new Required()), '', 'required_blank_string', 'x'];
     }

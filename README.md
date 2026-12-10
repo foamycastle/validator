@@ -230,6 +230,7 @@ $result->isValid();
 | `uuid(version: ..., variant: ...)` | `#[UUID(...)]` |
 | `ipv4(allowPrivate: false, ...)` | `#[IPv4(...)]` |
 | `password(minLength: 12, ...)` | `#[Password(...)]` |
+| `username(separators: '_', ...)` | `#[Username(...)]` |
 | `each(Rule ...$rules)` | `#[Each(...)]` |
 | `rule(Rule $rule)` | any rule object, including your own or another chain |
 
@@ -239,7 +240,7 @@ Shared conventions:
 
 - **`null` passes every rule except `Required`.** A rule only checks values that are present; whether a value must be present is `Required`'s job. So an optional field can still have, say, a minimum length.
 - **Nothing is trimmed.** `' 42'` and `"a@b.co\n"` are checked exactly as given.
-- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric`, `Password` and `UUID`.
+- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric`, `Password`, `Username` and `UUID`.
 - **Every attribute is repeatable**, except `#[Valid]`.
 
 | Rule | Checks | Codes |
@@ -254,6 +255,7 @@ Shared conventions:
 | `UUID(int\|string\|null $version = null, ?int $variant = null)` | A UUID, with or without hyphens (but not a mix). Optionally a specific version (`0`–`15`, or one hex digit such as `'a'`) and variant (`UUID::VARIANT_NCS`, `UUID::VARIANT_RFC` or `UUID::VARIANT_MICROSOFT`). | `uuid_invalid_chars`, `uuid_segmentation`, `uuid_version_mismatch`, `uuid_variant_mismatch` |
 | `IPv4(...)` | A dotted-decimal IPv4 address, using PHP's `FILTER_VALIDATE_IP`: no leading zeros, shorthand, hex, whitespace, CIDR suffix or port. Optional range checks, below. | `ipv4_invalid_format`, plus one code per range |
 | `Password(...)` | A length range and up to four character requirements, reporting every one that fails. See [Password](#password), below. | `password_too_short`, `password_too_long`, `password_no_lowercase`, `password_no_uppercase`, `password_no_digit`, `password_no_symbol`, `password_invalid_encoding` |
+| `Username(...)` | A public username: ASCII letters, digits and a few separators, starting with a letter, not a reserved name. Reports every problem it finds. See [Username](#username), below. | `username_too_short`, `username_too_long`, `username_invalid_chars`, `username_invalid_start`, `username_invalid_end`, `username_consecutive_separators`, `username_reserved_name` |
 | `Each(Rule ...$rules)` | Runs its rules on every element of an array. See [Arrays of plain values](#arrays-of-plain-values-each). | `each_invalid_type` |
 | `Valid` | Not a rule: a marker telling the `Validator` to validate the object or array a property holds. See [Nested objects](#nested-objects-valid). | none |
 
@@ -319,6 +321,68 @@ public ?string $passphrase = null;
 - **bcrypt only uses the first 72 bytes.** `password_hash()` with `PASSWORD_DEFAULT` silently ignores anything after that, and `maxLength` counts characters, not bytes: 64 three-byte characters are 192 bytes. If you hash with bcrypt, keep that in mind when choosing `maxLength`.
 - **It only sees the password.** It can't check that a password doesn't contain the username, or that it isn't a known breached password.
 
+### Username
+
+`Username` checks a name that other people will see, such as a handle or a profile name. Where `Password` accepts any character and asks for certain kinds, `Username` is the opposite: it allows only a short list of characters and rejects everything else.
+
+The reason is **lookalike characters**. If any Unicode letter were allowed, `pаypal` with a Cyrillic `а` would look exactly like `paypal` but be a different name, and anyone could pose as another user. Allowing only ASCII letters and digits rules that out.
+
+A typical sign-up form:
+
+```php
+use Foamycastle\Validator\Password;
+use Foamycastle\Validator\Required;
+use Foamycastle\Validator\Username;
+
+final class Registration
+{
+    public function __construct(
+        #[Required]
+        #[Username]
+        public ?string $username = null,
+
+        #[Required]
+        #[Password(minLength: 12)]
+        public ?string $password = null,
+    ) {
+    }
+}
+
+Validator::validate(new Registration('john__', 'correct horse battery staple 1A'))->codes();
+// ['username_invalid_end', 'username_consecutive_separators']
+```
+
+With the defaults, `john`, `JohnDoe`, `john2` and `j.doe-x_y` pass. Every check that fails is reported, so `1_` gets `username_too_short`, `username_invalid_start` and `username_invalid_end` at once:
+
+| Check | Fails with | Example |
+|---|---|---|
+| At least `minLength` characters | `username_too_short`, with `params: ['min' => 3]` | `jo` |
+| At most `maxLength` characters | `username_too_long`, with `params: ['max' => 16]` | 17 characters |
+| Only `A–Z`, `a–z`, `0–9` and the `separators` | `username_invalid_chars` | `john doe`, `jöhn`, `john@doe`, `"john\n"` |
+| Starts with a letter (when `startWithAlpha` is on) | `username_invalid_start` | `1john`, `_john` |
+| Doesn't end with a separator | `username_invalid_end` | `john_` |
+| No two separators in a row | `username_consecutive_separators` | `john__doe`, `john.-doe` |
+| Not a reserved name, ignoring case | `username_reserved_name` | `admin`, `Admin`, `ROOT` |
+
+| Option | Default | Meaning |
+|---|---|---|
+| `minLength` | `3` | Shortest allowed name. Must be 1 or more. |
+| `maxLength` | `16` | Longest allowed name. Must be at least `minLength`. |
+| `separators` | `'-_.'` | Punctuation allowed between letters and digits. Only ASCII punctuation; `''` means letters and digits only. |
+| `startWithAlpha` | `true` | Require a letter first. This also rules out all-digit names, which look like user IDs. |
+| `reserved` | `admin`, `administrator`, `root`, `system`, `support`, `null`, `api`, `www` | Names nobody may take. Your list **replaces** the default, and is compared ignoring case. |
+
+```php
+// Letters, digits and underscores only, 4 to 20 characters, plus your own reserved names:
+#[Username(minLength: 4, maxLength: 20, separators: '_', reserved: ['admin', 'root', 'moderator', 'staff'])]
+public ?string $handle = null;
+```
+
+- **Only whole names are reserved.** `admin` is rejected, but `admin_2` and `rapid_fire` are fine. Matching reserved words anywhere inside a name would reject ordinary names like `ecosystem` (contains `system`) or `grassroots` (contains `root`).
+- **The `reserved` list in an attribute must be written out** (`['admin', 'root']`), because attribute arguments have to be constant. To use a list from a file or a database, use the fluent API, where any array works: `Rules::create()->username(reserved: $names)`.
+- **Nothing is trimmed or converted.** `' john'` fails because of the space; it isn't quietly turned into `john`.
+- **It can't tell whether a name is taken.** That needs your database. If names may contain uppercase, make that check ignore case, or `John` and `john` can both register and look like the same person.
+
 ## Mistakes in rule declarations throw
 
 A rule declared with impossible arguments is a bug in your code, not bad input, so it throws an exception instead of becoming a violation. With attributes, this happens when the class is first validated; with `Rules`, when the chain is built.
@@ -329,6 +393,7 @@ A rule declared with impossible arguments is a bug in your code, not bad input, 
 | `UUID('g')`, `UUID(16)` | `Exception\InvalidUUIDVersion` |
 | `UUID(variant: 7)` | `Exception\InvalidUUIDVariant` |
 | `Password(minLength: 0)`, or a `maxLength` below the `minLength` | `ValueError` |
+| `Username(minLength: 0)`, a `maxLength` below the `minLength`, or `separators` that aren't ASCII punctuation (a letter, digit, space or non-ASCII character) | `ValueError` |
 | `Each()` with no rules | `Exception\NoRulesGiven` |
 | `Each(new Valid())`, or an option of the wrong type | `TypeError` |
 

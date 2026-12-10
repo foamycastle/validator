@@ -185,4 +185,13 @@ final readonly class Rules implements Rule
     {
         return $this->with(new Password(...$flags));
     }
+
+    /**
+     * Validate a username
+     * @param ...$flags
+     * @return self
+     */
+    public function username(...$flags):self{
+        return $this->with(new Username(...$flags));
+    }
 }

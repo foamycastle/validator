@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
-use Foamycastle\Validator\Each;
-use Foamycastle\Validator\Email;
 use Foamycastle\Validator\Exception\NoRulesGiven;
-use Foamycastle\Validator\MinLength;
-use Foamycastle\Validator\Required;
-use Foamycastle\Validator\Valid;
+use Foamycastle\Validator\Rule\Each;
+use Foamycastle\Validator\Rule\Email;
+use Foamycastle\Validator\Rule\MinLength;
+use Foamycastle\Validator\Rule\Required;
+use Foamycastle\Validator\Rule\Valid;
 use Foamycastle\Validator\Validator;
 use Foamycastle\Validator\Violation;
 use Generator;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
-use Foamycastle\Validator\Password;
+use Foamycastle\Validator\Rule\Password;
 use Foamycastle\Validator\StringRule;
 use Foamycastle\Validator\Validator;
 use Foamycastle\Validator\Violation;

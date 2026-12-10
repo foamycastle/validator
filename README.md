@@ -33,9 +33,9 @@ composer require foamycastle/validator:dev-master
 ## Quick start
 
 ```php
-use Foamycastle\Validator\Email;
-use Foamycastle\Validator\MinLength;
-use Foamycastle\Validator\Required;
+use Foamycastle\Validator\Rule\Email;
+use Foamycastle\Validator\Rule\MinLength;
+use Foamycastle\Validator\Rule\Required;
 use Foamycastle\Validator\Validator;
 
 final class Signup
@@ -98,7 +98,7 @@ One PHP rule to know about: **attributes are not inherited when a property is re
 Mark a property `#[Valid]` to validate the object it holds. Nested violations get the property's path as a prefix:
 
 ```php
-use Foamycastle\Validator\Valid;
+use Foamycastle\Validator\Rule\Valid;
 
 final class Address
 {
@@ -159,7 +159,7 @@ Only real arrays are walked. A generator or a collection object such as `ArrayOb
 `#[Each(...)]` runs its rules on every element of an array. PHP lets you write `new` inside attribute arguments:
 
 ```php
-use Foamycastle\Validator\Each;
+use Foamycastle\Validator\Rule\Each;
 
 final class Newsletter
 {
@@ -334,9 +334,9 @@ The reason is **lookalike characters**. If any Unicode letter were allowed, `pа
 A typical sign-up form:
 
 ```php
-use Foamycastle\Validator\Password;
-use Foamycastle\Validator\Required;
-use Foamycastle\Validator\Username;
+use Foamycastle\Validator\Rule\Password;
+use Foamycastle\Validator\Rule\Required;
+use Foamycastle\Validator\Rule\Username;
 
 final class Registration
 {
@@ -392,7 +392,7 @@ public ?string $handle = null;
 `In` checks that a value is one of a fixed list of allowed values. Use it wherever the input picks from a set of options: a status, a sort order, a page size, a plan name.
 
 ```php
-use Foamycastle\Validator\In;
+use Foamycastle\Validator\Rule\In;
 
 final class ListPostsQuery
 {
@@ -435,7 +435,7 @@ Validator::validate(new ListPostsQuery($_GET['status'] ?? null, $_GET['sort'] ??
 `Range` checks that a **number's value** is between two limits. It's the counterpart to `MinLength` and `MaxLength`, which measure the length of a string or array, not the size of a number. Use it for quantities, prices, ages, ratings, page sizes, percentages and the like.
 
 ```php
-use Foamycastle\Validator\Range;
+use Foamycastle\Validator\Rule\Range;
 
 final class AddToCart
 {

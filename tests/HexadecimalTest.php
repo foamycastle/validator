@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
-use Foamycastle\Validator\Hexadecimal;
+use Foamycastle\Validator\Rule\Hexadecimal;
 use Foamycastle\Validator\StringRule;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;

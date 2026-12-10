@@ -9,6 +9,7 @@
 
 namespace Foamycastle\Validator;
 
+use Foamycastle\Validator\Rule\Valid;
 use ReflectionAttribute;
 use ReflectionClass;
 use ReflectionProperty;

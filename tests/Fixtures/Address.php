@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests\Fixtures;
 
-use Foamycastle\Validator\MinLength;
-use Foamycastle\Validator\Required;
+use Foamycastle\Validator\Rule\MinLength;
+use Foamycastle\Validator\Rule\Required;
 
 final class Address
 {

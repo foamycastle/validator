@@ -7,11 +7,12 @@
 */
 
 
-namespace Foamycastle\Validator;
+namespace Foamycastle\Validator\Rule;
 
 use Attribute;
 use Foamycastle\Validator\Exception\InvalidUUIDVariant;
 use Foamycastle\Validator\Exception\InvalidUUIDVersion;
+use Foamycastle\Validator\StringRule;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class UUID extends StringRule

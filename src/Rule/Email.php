@@ -7,12 +7,10 @@
 */
 
 
-namespace Foamycastle\Validator;
+namespace Foamycastle\Validator\Rule;
 
 use Attribute;
-use Foamycastle\Validator\Rule;
-use Stringable;
-use Throwable;
+use Foamycastle\Validator\StringRule;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class Email extends StringRule

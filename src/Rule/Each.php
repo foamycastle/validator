@@ -7,10 +7,14 @@
 */
 
 
-namespace Foamycastle\Validator;
+namespace Foamycastle\Validator\Rule;
 
 use Attribute;
+use Foamycastle\Validator\AbstractRule;
 use Foamycastle\Validator\Exception\NoRulesGiven;
+use Foamycastle\Validator\Rule;
+use Foamycastle\Validator\ValidationResult;
+use Foamycastle\Validator\Violation;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class Each extends AbstractRule

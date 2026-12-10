@@ -7,9 +7,11 @@
 */
 
 
-namespace Foamycastle\Validator;
+namespace Foamycastle\Validator\Rule;
 
 use Attribute;
+use Foamycastle\Validator\AbstractRule;
+use Foamycastle\Validator\Violation;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class MaxLength extends AbstractRule

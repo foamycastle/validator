@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
-use Foamycastle\Validator\IPv4;
+use Foamycastle\Validator\Rule\IPv4;
 use Foamycastle\Validator\StringRule;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;

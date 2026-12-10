@@ -8,9 +8,10 @@ declare(strict_types=1);
 */
 
 
-namespace Foamycastle\Validator;
+namespace Foamycastle\Validator\Rule;
 
 use Attribute;
+use Foamycastle\Validator\AbstractRule;
 
 /**
  * Checks that a value is present: not null, not a blank string, and not an

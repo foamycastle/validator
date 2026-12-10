@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests\Fixtures;
 
-use Foamycastle\Validator\Required;
+use Foamycastle\Validator\Rule\Required;
 
 /** Top of a three-level hierarchy: its private rules are invisible to a child's getProperties(). */
 abstract class GrandparentWithPrivateRules

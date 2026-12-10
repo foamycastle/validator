@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
+use Foamycastle\Validator\Rule\Username;
 use Foamycastle\Validator\StringRule;
-use Foamycastle\Validator\Username;
 use Foamycastle\Validator\Validator;
 use Foamycastle\Validator\Violation;
 use PHPUnit\Framework\Attributes\CoversClass;

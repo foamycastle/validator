@@ -8,10 +8,12 @@ declare(strict_types=1);
 */
 
 
-namespace Foamycastle\Validator;
+namespace Foamycastle\Validator\Rule;
 
 use Attribute;
+use Foamycastle\Validator\AbstractRule;
 use Foamycastle\Validator\Exception\InvalidCountableValue;
+use Foamycastle\Validator\Violation;
 
 /**
  * Checks that a string has at least N characters, or that an array or

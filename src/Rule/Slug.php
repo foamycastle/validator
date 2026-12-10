@@ -71,7 +71,7 @@ final readonly class Slug extends StringRule
                     "Slugs are required to be ASCII strings",
                     $path,
                     self::INVALID_ENCODING,
-                    ['encoding'=>mb_detect_encoding($value)]
+                    ['encoding'=>mb_detect_encoding($value, null, true) ?: 'indeterminate']
                 )
             ];
         }

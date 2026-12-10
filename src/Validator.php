@@ -31,6 +31,12 @@ class Validator
         self::$plans = [];
     }
 
+    /**
+     * Extract which properties have rules and build an array that holds them so plan() can reuse the constructed
+     * rules
+     * @param ReflectionClass $class
+     * @return array
+     */
     private static function buildPlan(ReflectionClass $class):array
     {
         $plan=[];

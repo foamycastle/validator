@@ -25,7 +25,7 @@ final readonly class Alphanumeric extends StringRule
     {
     }
 
-    protected function validateThis(mixed $value, string $path): array
+    protected function validateThis(string $value, string $path): array
     {
         if($value==''){
             return [self::violation("string is blank", $path, self::KEY_BLANK)];

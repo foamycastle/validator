@@ -26,7 +26,7 @@ final readonly class Hexadecimal extends StringRule
     /**
      * @inheritDoc
      */
-    public function validateThis(mixed $value, string $path): array
+    public function validateThis(string $value, string $path): array
     {
 
         if(strtolower(substr($value,0,2))=='0x') {

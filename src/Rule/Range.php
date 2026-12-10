@@ -18,8 +18,6 @@ final readonly class Range extends NumberRule
     public const string KEY = 'range';
     public const string BELOW_RANGE = 'below';
     public const string ABOVE_RANGE = 'above';
-    public const string INFINITY = 'infinity';
-    public const string NAN = 'is_nan';
 
 
     public function __construct(
@@ -35,27 +33,8 @@ final readonly class Range extends NumberRule
         }
     }
 
-    protected function validateThis(mixed $value, string $path): array
+    protected function validateThis(int|float|null $value, string $path): array
     {
-        //fail infinite values
-        if (is_infinite($value)){
-            return [
-                self::violation(
-                    "Value must be finite",
-                    $path,
-                    self::INFINITY
-                )
-            ];
-        }
-        if(is_nan($value)){
-            return [
-                self::violation(
-                    "Value is not a number (NaN)",
-                    $path,
-                    self::NAN
-                )
-            ];
-        }
 
         if ($this->min === null){
             if ($value > $this->max) {

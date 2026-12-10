@@ -232,6 +232,7 @@ $result->isValid();
 | `password(minLength: 12, ...)` | `#[Password(...)]` |
 | `username(separators: '_', ...)` | `#[Username(...)]` |
 | `slug(separator: '_', ...)` | `#[Slug(...)]` |
+| `regex(string $pattern, bool $match = true)` | `#[Regex(...)]` |
 | `in(array $values)` | `#[In(...)]` |
 | `range(int\|float\|null $min = null, int\|float\|null $max = null)` | `#[Range(...)]` |
 | `integer()` | `#[Integer]` |
@@ -245,7 +246,7 @@ Shared conventions:
 
 - **`null` passes every rule except `Required`.** A rule only checks values that are present; whether a value must be present is `Required`'s job. So an optional field can still have, say, a minimum length.
 - **Nothing is trimmed.** `' 42'` and `"a@b.co\n"` are checked exactly as given.
-- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric`, `Password`, `Slug`, `Username` and `UUID`.
+- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric`, `Password`, `Regex`, `Slug`, `Username` and `UUID`.
 - **Number rules accept ints, floats and plain decimal strings** such as `'42'`, `'-3'` and `'4.5'`. Strings are converted only for the check; your value isn't changed. Other strings (`' 5'`, `'+5'`, `'1e3'`, `'05'`, `'0x5'`) and other types get `<rule>_invalid_type`, `NAN` gets `<rule>_is_nan`, and `INF`/`-INF` get `<rule>_infinity`. The number rules are `Integer` and `Range`.
 - **Every attribute is repeatable**, except `#[Valid]`.
 
@@ -263,6 +264,7 @@ Shared conventions:
 | `Password(...)` | A length range and up to four character requirements, reporting every one that fails. See [Password](#password), below. | `password_too_short`, `password_too_long`, `password_no_lowercase`, `password_no_uppercase`, `password_no_digit`, `password_no_symbol`, `password_invalid_encoding` |
 | `Username(...)` | A public username: ASCII letters, digits and a few separators, starting with a letter, not a reserved name. Reports every problem it finds. See [Username](#username), below. | `username_too_short`, `username_too_long`, `username_invalid_chars`, `username_invalid_start`, `username_invalid_end`, `username_consecutive_separators`, `username_reserved_name` |
 | `Slug(...)` | A URL slug such as `my-first-post`: lowercase ASCII letters and digits in groups joined by one separator. Reports only the first problem it finds. See [Slug](#slug), below. | `slug_too_short`, `slug_too_long`, `slug_invalid_encoding`, `slug_invalid_chars`, `slug_invalid_start`, `slug_invalid_end`, `slug_consecutive_separators` |
+| `Regex(string $pattern, bool $match = true)` | The value matches a PCRE pattern, using `preg_match()`. With `match: false`, the value must **not** match. See [Regex](#regex), below. | `regex_no_match`, `regex_match`, `regex_failure` |
 | `In(array $values)` | The value is one of the listed values, compared strictly (`===`). Works with strings, numbers and enum cases. See [In](#in), below. | `in_not_allowed` |
 | `Enum(string $enum)` | The value is one of a backed enum's values (`Status::tryFrom($value)` finds a case), or is already a case of that enum. Accepts int strings like `'1'` for int-backed enums. See [Enum](#enum), below. | `enum_invalid_value`, `enum_invalid_type`, `enum_extract_failed` |
 | `Integer` | A whole number that fits in a PHP `int`: an int, or a string like `'42'`. Rejects fractions, whole floats such as `4.0`, and numbers too large for an `int`. See [Integer](#integer), below. | `integer_has_fraction`, `integer_is_float`, `integer_out_of_range`, `integer_invalid_type`, `integer_is_nan`, `integer_infinity` |
@@ -456,6 +458,52 @@ public ?string $handle = null;
 - **It can't tell whether a slug is taken.** That needs your database.
 - **An empty string fails** with `slug_too_short`, even without `Required`. Use `null` for "no slug given".
 - **In the fluent API:** `Rules::create()->slug(maxLength: 80)`. Pass options by name.
+
+### Regex
+
+`Regex` checks a string against a pattern of your own. Use it for formats specific to your application that no built-in rule covers: an order reference, a product code, a postal code, an invoice number.
+
+With `match: false` it works the other way round, and rejects values that **do** match. That's useful for keeping something out of a free-text field, such as links in a display name.
+
+```php
+use Foamycastle\Validator\Rule\Regex;
+use Foamycastle\Validator\Rule\Required;
+
+final class Order
+{
+    public function __construct(
+        // Two capital letters and six digits, such as AB123456:
+        #[Required]
+        #[Regex('/^[A-Z]{2}[0-9]{6}\z/')]
+        public ?string $reference = null,
+
+        // Anything except a link:
+        #[Regex('~https?://~i', match: false)]
+        public ?string $displayName = null,
+    ) {
+    }
+}
+
+Validator::validate(new Order('ab123456', 'See https://example.com'))->codes();
+// ['regex_no_match', 'regex_match']
+```
+
+| Result | Code |
+|---|---|
+| The value doesn't match, and `match` is `true` | `regex_no_match` |
+| The value matches, and `match` is `false` | `regex_match` |
+| PHP couldn't run the pattern on this value (see below) | `regex_failure`, with PHP's reason in `params: ['regex_message' => ...]` |
+
+- **The pattern needs delimiters**, as with `preg_match()`: `'/^[a-z]+\z/'` or `'~^[a-z]+\z~'`, not `'^[a-z]+$'`. A pattern PHP can't compile throws `InvalidArgumentException` when the rule is created, with PHP's reason in the message. One mistake doesn't throw: `'[a-z]'` is a valid pattern, because PHP takes the brackets as delimiters. It then means the text `a-z`, so it rejects `abc`.
+- **Anchor the pattern to check the whole value.** Without `^` and `\z`, a match anywhere is enough: `/[0-9]{6}/` accepts `abc123456xyz`.
+- **End with `\z`, not `$`.** `$` also matches before a newline at the end, so `/^[A-Z]{2}[0-9]{6}$/` accepts `"AB123456\n"`. `\z` only matches at the very end.
+- **Add `/u` for anything beyond ASCII.** Without it, PCRE works on bytes: `.` matches one byte of a multi-byte character, and `\p{L}` doesn't work properly. With `/u`, a value that isn't valid UTF-8 gets `regex_failure` (`'Malformed UTF-8 characters, possibly incorrectly encoded'`).
+- **`regex_failure` means the value wasn't checked**, so it's reported in both modes: a `match: false` rule doesn't let the value through. Besides invalid UTF-8, the usual cause is a pattern that backtracks too much on a long value, such as `/(a+)+$/` (`'Backtrack limit exhausted'`). If you see that one, simplify the pattern.
+- **Codes don't say what was expected.** `regex_no_match` is the same for every pattern, so write the user-facing message per field: "Order references look like AB123456."
+- **Several patterns on one property** each report on their own: `#[Regex('/^[a-z]/')] #[Regex('/[0-9]\z/')]`.
+- **An empty string is checked**, like any other value: `''` fails `/^[A-Z]{2}[0-9]{6}\z/`. Use `null` for "no value", or `Required` to demand one.
+- **Neither the value nor the pattern appears in the violation.**
+- **In the fluent API:** `Rules::create()->regex('/^[A-Z]{2}[0-9]{6}\z/')`, or `->regex('~https?://~i', match: false)`.
 
 ### In
 
@@ -678,6 +726,7 @@ A rule declared with impossible arguments is a bug in your code, not bad input, 
 | `Username(minLength: 0)`, a `maxLength` below the `minLength`, or `separators` that aren't ASCII punctuation (a letter, digit, space or non-ASCII character) | `ValueError` |
 | `Slug(minLength: 0)` or a `maxLength` above 4096, or a `separator` that isn't exactly one ASCII punctuation character (empty, two characters, a letter, digit or space) | `ValueError` |
 | `Slug(...)` with a `minLength` above the `maxLength`, or a non-ASCII `separator` such as `—` | `InvalidArgumentException` |
+| `Regex(...)` with a pattern PHP can't compile: no delimiters (`'[a-z]+'`), an unknown modifier (`'/abc/q'`), an unclosed `[`, or an empty string | `InvalidArgumentException`, with PHP's reason in the message |
 | `In([])`, an empty list | `ValueError` |
 | `Range()` with neither limit, or a `min` greater than the `max` | `InvalidArgumentException` |
 | `Enum(...)` with a pure enum, or a class that isn't a backed enum | `InvalidArgumentException` |

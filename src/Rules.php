@@ -175,4 +175,14 @@ final readonly class Rules implements Rule
     public function ipv4(...$flags):self{
         return $this->with(new IPv4(...$flags));
     }
+
+    /**
+     * Validate a password
+     * @param ...$flags
+     * @return self
+     */
+    public function password(...$flags):self
+    {
+        return $this->with(new Password(...$flags));
+    }
 }

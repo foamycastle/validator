@@ -233,6 +233,7 @@ $result->isValid();
 | `username(separators: '_', ...)` | `#[Username(...)]` |
 | `in(array $values)` | `#[In(...)]` |
 | `range(int\|float\|null $min = null, int\|float\|null $max = null)` | `#[Range(...)]` |
+| `integer()` | `#[Integer]` |
 | `each(Rule ...$rules)` | `#[Each(...)]` |
 | `rule(Rule $rule)` | any rule object, including your own or another chain |
 
@@ -243,6 +244,7 @@ Shared conventions:
 - **`null` passes every rule except `Required`.** A rule only checks values that are present; whether a value must be present is `Required`'s job. So an optional field can still have, say, a minimum length.
 - **Nothing is trimmed.** `' 42'` and `"a@b.co\n"` are checked exactly as given.
 - **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric`, `Password`, `Username` and `UUID`.
+- **Number rules accept ints, floats and plain decimal strings** such as `'42'`, `'-3'` and `'4.5'`. Strings are converted only for the check; your value isn't changed. Other strings (`' 5'`, `'+5'`, `'1e3'`, `'05'`, `'0x5'`) and other types get `<rule>_invalid_type`, `NAN` gets `<rule>_is_nan`, and `INF`/`-INF` get `<rule>_infinity`. The number rules are `Integer` and `Range`.
 - **Every attribute is repeatable**, except `#[Valid]`.
 
 | Rule | Checks | Codes |
@@ -259,6 +261,7 @@ Shared conventions:
 | `Password(...)` | A length range and up to four character requirements, reporting every one that fails. See [Password](#password), below. | `password_too_short`, `password_too_long`, `password_no_lowercase`, `password_no_uppercase`, `password_no_digit`, `password_no_symbol`, `password_invalid_encoding` |
 | `Username(...)` | A public username: ASCII letters, digits and a few separators, starting with a letter, not a reserved name. Reports every problem it finds. See [Username](#username), below. | `username_too_short`, `username_too_long`, `username_invalid_chars`, `username_invalid_start`, `username_invalid_end`, `username_consecutive_separators`, `username_reserved_name` |
 | `In(array $values)` | The value is one of the listed values, compared strictly (`===`). Works with strings, numbers and enum cases. See [In](#in), below. | `in_not_allowed` |
+| `Integer` | A whole number that fits in a PHP `int`: an int, or a string like `'42'`. Rejects fractions, whole floats such as `4.0`, and numbers too large for an `int`. See [Integer](#integer), below. | `integer_has_fraction`, `integer_is_float`, `integer_out_of_range`, `integer_invalid_type`, `integer_is_nan`, `integer_infinity` |
 | `Range(int\|float\|null $min = null, int\|float\|null $max = null)` | A number is between the limits, both included; either limit may be left out. Accepts ints, floats and plain decimal strings like `'5.5'`. See [Range](#range), below. | `range_below`, `range_above`, `range_invalid_type`, `range_is_nan`, `range_infinity` |
 | `Each(Rule ...$rules)` | Runs its rules on every element of an array. See [Arrays of plain values](#arrays-of-plain-values-each). | `each_invalid_type` |
 | `Valid` | Not a rule: a marker telling the `Validator` to validate the object or array a property holds. See [Nested objects](#nested-objects-valid). | none |
@@ -487,6 +490,56 @@ Validator::validate(new AddToCart($_POST['quantity'] ?? null, $_POST['tip'] ?? n
 - **Repeating it narrows the range.** `#[Range(1, 100)] #[Range(min: 10)]` accepts 10 to 100.
 - **For arrays of numbers,** combine it with `Each`: `#[Each(new Range(0, 5))]`.
 - **In the fluent API:** `Rules::create()->range(1, 99)`, or `->range(min: 0)` for one side.
+
+### Integer
+
+`Integer` checks that a value is a **whole number that fits in a PHP `int`**. Use it for IDs, counts, quantities, years, page numbers: anything you'll later use as an `int`. `Numeric` isn't enough for these: it accepts `'4.5'`, `'1e3'` and `' 42 '`.
+
+It checks only that the value is an integer, not how big it is. Pair it with `Range` for limits:
+
+```php
+use Foamycastle\Validator\Rule\Integer;
+use Foamycastle\Validator\Rule\Range;
+
+final class ShowProductPage
+{
+    public function __construct(
+        #[Required]
+        #[Integer]
+        #[Range(min: 1)]
+        public int|string|null $productId = null,
+
+        #[Integer]
+        #[Range(1, 500)]
+        public int|string|null $page = null,
+    ) {
+    }
+}
+
+Validator::validate(new ShowProductPage($_GET['id'] ?? null, $_GET['page'] ?? null))->codes();
+// ?id=12&page=2   → []
+// ?id=12.5        → ['integer_has_fraction']
+// ?id=0           → ['range_below']
+// ?id=abc         → ['integer_invalid_type', 'range_invalid_type']
+```
+
+| Value | Result |
+|---|---|
+| `42`, `-7`, `0`, `'42'`, `'-7'`, `PHP_INT_MAX`, `PHP_INT_MIN` | passes |
+| `4.2`, `'4.2'`, `'-0.5'` | `integer_has_fraction` |
+| `4.0`, `'4.0'`, `-12.0` | `integer_is_float`: a whole number, but sent as a float |
+| `1e19`, `'9223372036854775808'` (one past `PHP_INT_MAX`), `-1e19` | `integer_out_of_range`: too large or too small for an `int` |
+| `' 5'`, `'+5'`, `'1e3'`, `'05'`, `'0x5'`, `true`, arrays, objects | `integer_invalid_type` |
+| `NAN` / `INF`, `-INF` | `integer_is_nan` / `integer_infinity` |
+| `null` | passes, as with every rule except `Required` |
+
+- **`4.0` is rejected on purpose.** It's a whole number, but it's a float, and a field that passes `Integer` should hold an int (or an int-like string). JSON `{"page": 2.0}` decodes to the float `2.0`, so it's rejected too; send `2`.
+- **Strings stay strings.** `'42'` passes, but your property still holds `'42'`. Convert it yourself (`(int) $query->page`) when you need the int; after `Integer` has passed, that conversion is exact.
+- **Each problem has its own code,** so a form can say "must be a whole number" for `integer_has_fraction` and "is too large" for `integer_out_of_range`.
+- **Its violations have no params,** and the value isn't included.
+- **One value gets a less precise code:** `'-9223372036854775809'` (one below `PHP_INT_MIN`) is reported as `integer_is_float` rather than `integer_out_of_range`, because as a float it can't be told apart from `PHP_INT_MIN`. It's still rejected.
+- **For arrays of IDs,** combine it with `Each`: `#[Each(new Integer())]`.
+- **In the fluent API:** `Rules::create()->integer()->range(min: 1)`.
 
 ## Mistakes in rule declarations throw
 

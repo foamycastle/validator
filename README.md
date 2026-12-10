@@ -234,6 +234,7 @@ $result->isValid();
 | `in(array $values)` | `#[In(...)]` |
 | `range(int\|float\|null $min = null, int\|float\|null $max = null)` | `#[Range(...)]` |
 | `integer()` | `#[Integer]` |
+| `enum(string $enumClass)` | `#[Enum(...)]` |
 | `each(Rule ...$rules)` | `#[Each(...)]` |
 | `rule(Rule $rule)` | any rule object, including your own or another chain |
 
@@ -261,6 +262,7 @@ Shared conventions:
 | `Password(...)` | A length range and up to four character requirements, reporting every one that fails. See [Password](#password), below. | `password_too_short`, `password_too_long`, `password_no_lowercase`, `password_no_uppercase`, `password_no_digit`, `password_no_symbol`, `password_invalid_encoding` |
 | `Username(...)` | A public username: ASCII letters, digits and a few separators, starting with a letter, not a reserved name. Reports every problem it finds. See [Username](#username), below. | `username_too_short`, `username_too_long`, `username_invalid_chars`, `username_invalid_start`, `username_invalid_end`, `username_consecutive_separators`, `username_reserved_name` |
 | `In(array $values)` | The value is one of the listed values, compared strictly (`===`). Works with strings, numbers and enum cases. See [In](#in), below. | `in_not_allowed` |
+| `Enum(string $enum)` | The value is one of a backed enum's values (`Status::tryFrom($value)` finds a case), or is already a case of that enum. Accepts int strings like `'1'` for int-backed enums. See [Enum](#enum), below. | `enum_invalid_value`, `enum_invalid_type`, `enum_extract_failed` |
 | `Integer` | A whole number that fits in a PHP `int`: an int, or a string like `'42'`. Rejects fractions, whole floats such as `4.0`, and numbers too large for an `int`. See [Integer](#integer), below. | `integer_has_fraction`, `integer_is_float`, `integer_out_of_range`, `integer_invalid_type`, `integer_is_nan`, `integer_infinity` |
 | `Range(int\|float\|null $min = null, int\|float\|null $max = null)` | A number is between the limits, both included; either limit may be left out. Accepts ints, floats and plain decimal strings like `'5.5'`. See [Range](#range), below. | `range_below`, `range_above`, `range_invalid_type`, `range_is_nan`, `range_infinity` |
 | `Each(Rule ...$rules)` | Runs its rules on every element of an array. See [Arrays of plain values](#arrays-of-plain-values-each). | `each_invalid_type` |
@@ -426,7 +428,7 @@ Validator::validate(new ListPostsQuery($_GET['status'] ?? null, $_GET['sort'] ??
 
 - **Form fields and query strings always arrive as strings,** so list strings for them, as in `$perPage` above. Decoded JSON keeps its numbers as numbers, so list ints there. Note that JSON `10.0` decodes to a float, which `[10, 25, 50]` rejects.
 - **Strict comparison is a safety feature.** With PHP's loose `==`, `true` would match every non-empty string and `'1e1'` would match `'10'`, so a JSON body could get past the check by sending `true`.
-- **Enum cases work, by identity:** `#[In([Status::Draft, Status::Published])]` allows only those two cases on a property that already holds a `Status`. The string `'draft'` doesn't match the case `Status::Draft`.
+- **Enum cases work, by identity:** `#[In([Status::Draft, Status::Published])]` allows only those two cases on a property that already holds a `Status`. The string `'draft'` doesn't match the case `Status::Draft`; to check raw input against an enum's values, use [Enum](#enum).
 - **`null` passes**, like every rule except `Required`. Don't put `null` in the list to allow it; add `#[Required]` to forbid it.
 - **The rejected value isn't included in the violation.**
 - **For an array of choices,** combine it with `Each`: `#[Each(new In(['red', 'green', 'blue']))]` reports each bad element, such as `colors.1`.
@@ -541,6 +543,63 @@ Validator::validate(new ShowProductPage($_GET['id'] ?? null, $_GET['page'] ?? nu
 - **For arrays of IDs,** combine it with `Each`: `#[Each(new Integer())]`.
 - **In the fluent API:** `Rules::create()->integer()->range(min: 1)`.
 
+### Enum
+
+`Enum` checks that raw input is one of a **backed enum's values**. Where your code already models a set of choices as an enum, this keeps the validation in step with it: add a case to the enum, and the validator accepts it with no other change.
+
+```php
+use Foamycastle\Validator\Rule\Enum;
+
+enum Status: string
+{
+    case Draft = 'draft';
+    case Published = 'published';
+    case Archived = 'archived';
+}
+
+enum Priority: int
+{
+    case Low = 1;
+    case High = 2;
+}
+
+final class UpdateTicket
+{
+    public function __construct(
+        #[Required]
+        #[Enum(Status::class)]
+        public ?string $status = null,
+
+        #[Enum(Priority::class)]
+        public int|string|null $priority = null,
+    ) {
+    }
+}
+
+$ticket = new UpdateTicket($_POST['status'] ?? null, $_POST['priority'] ?? null);
+
+if (Validator::validate($ticket)->isValid()) {
+    $status = Status::from($ticket->status);              // safe: the value is known to exist
+    $priority = Priority::from((int) $ticket->priority);
+}
+// status=deleted → enum_invalid_value; priority=1.5 → enum_invalid_type
+```
+
+It uses the enum's own `tryFrom()`, so the comparison is exactly the enum's: `'draft'` passes, but `'Draft'`, `' draft'` and the case name `'Published'` don't.
+
+| Enum | Passes | `enum_invalid_value` | `enum_invalid_type` |
+|---|---|---|---|
+| string-backed (`Status`) | `'draft'`, `Status::Draft`, a `Stringable` giving `'draft'` | `'deleted'`, `'Draft'`, `''` | `1.5`, `true`, arrays, objects, a case of another enum |
+| int-backed (`Priority`) | `1`, `'1'`, `-1`/`'-1'` if that's a case, `Priority::High` | `3`, `'0'` | `'01'`, `' 1'`, `'1.5'`, `'1.0'`, `'1abc'`, `1.0`, `true` |
+
+- **Int-backed enums accept plain integer strings,** so form and query input like `'2'` works. The format is the same as `Integer`'s: no spaces, leading zeros, signs other than `-`, or decimals.
+- **A property that already holds a case passes,** as long as it's a case of the same enum.
+- **Only backed enums work.** A pure enum (`enum Suit { case Hearts; }`) has no values to compare against, so `#[Enum(Suit::class)]` throws `InvalidArgumentException`, as does a class name that isn't an enum.
+- **To allow only some cases,** combine it with `In`: `#[Enum(Status::class)] #[In(['draft', 'published'])]`.
+- **`null` passes**, as with every rule except `Required`, and the rejected value isn't included in the violation.
+- **For an array of values,** combine it with `Each`: `#[Each(new Enum(Priority::class))]`.
+- **In the fluent API:** `Rules::create()->enum(Status::class)`.
+
 ## Mistakes in rule declarations throw
 
 A rule declared with impossible arguments is a bug in your code, not bad input, so it throws an exception instead of becoming a violation. With attributes, this happens when the class is first validated; with `Rules`, when the chain is built.
@@ -554,6 +613,7 @@ A rule declared with impossible arguments is a bug in your code, not bad input, 
 | `Username(minLength: 0)`, a `maxLength` below the `minLength`, or `separators` that aren't ASCII punctuation (a letter, digit, space or non-ASCII character) | `ValueError` |
 | `In([])`, an empty list | `ValueError` |
 | `Range()` with neither limit, or a `min` greater than the `max` | `InvalidArgumentException` |
+| `Enum(...)` with a pure enum, or a class that isn't a backed enum | `InvalidArgumentException` |
 | `Each()` with no rules | `Exception\NoRulesGiven` |
 | `Each(new Valid())`, or an option of the wrong type | `TypeError` |
 

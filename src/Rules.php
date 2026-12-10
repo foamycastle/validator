@@ -13,6 +13,7 @@ namespace Foamycastle\Validator;
 use Foamycastle\Validator\Rule\Alphanumeric;
 use Foamycastle\Validator\Rule\Each;
 use Foamycastle\Validator\Rule\Email;
+use Foamycastle\Validator\Rule\Enum;
 use Foamycastle\Validator\Rule\Hexadecimal;
 use Foamycastle\Validator\Rule\In;
 use Foamycastle\Validator\Rule\Integer;
@@ -239,5 +240,16 @@ final readonly class Rules implements Rule
     public function integer():self
     {
         return $this->with(new Integer);
+    }
+
+    /**
+     * Check a value against a backed enum
+     * @param string $enumClass
+     * @return self
+     * @throws \ReflectionException
+     */
+    public function enum(string $enumClass):self
+    {
+        return $this->with(new Enum($enumClass));
     }
 }

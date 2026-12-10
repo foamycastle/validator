@@ -231,6 +231,7 @@ $result->isValid();
 | `ipv4(allowPrivate: false, ...)` | `#[IPv4(...)]` |
 | `password(minLength: 12, ...)` | `#[Password(...)]` |
 | `username(separators: '_', ...)` | `#[Username(...)]` |
+| `in(array $values)` | `#[In(...)]` |
 | `each(Rule ...$rules)` | `#[Each(...)]` |
 | `rule(Rule $rule)` | any rule object, including your own or another chain |
 
@@ -256,6 +257,7 @@ Shared conventions:
 | `IPv4(...)` | A dotted-decimal IPv4 address, using PHP's `FILTER_VALIDATE_IP`: no leading zeros, shorthand, hex, whitespace, CIDR suffix or port. Optional range checks, below. | `ipv4_invalid_format`, plus one code per range |
 | `Password(...)` | A length range and up to four character requirements, reporting every one that fails. See [Password](#password), below. | `password_too_short`, `password_too_long`, `password_no_lowercase`, `password_no_uppercase`, `password_no_digit`, `password_no_symbol`, `password_invalid_encoding` |
 | `Username(...)` | A public username: ASCII letters, digits and a few separators, starting with a letter, not a reserved name. Reports every problem it finds. See [Username](#username), below. | `username_too_short`, `username_too_long`, `username_invalid_chars`, `username_invalid_start`, `username_invalid_end`, `username_consecutive_separators`, `username_reserved_name` |
+| `In(array $values)` | The value is one of the listed values, compared strictly (`===`). Works with strings, numbers and enum cases. See [In](#in), below. | `in_not_allowed` |
 | `Each(Rule ...$rules)` | Runs its rules on every element of an array. See [Arrays of plain values](#arrays-of-plain-values-each). | `each_invalid_type` |
 | `Valid` | Not a rule: a marker telling the `Validator` to validate the object or array a property holds. See [Nested objects](#nested-objects-valid). | none |
 
@@ -383,6 +385,49 @@ public ?string $handle = null;
 - **Nothing is trimmed or converted.** `' john'` fails because of the space; it isn't quietly turned into `john`.
 - **It can't tell whether a name is taken.** That needs your database. If names may contain uppercase, make that check ignore case, or `John` and `john` can both register and look like the same person.
 
+### In
+
+`In` checks that a value is one of a fixed list of allowed values. Use it wherever the input picks from a set of options: a status, a sort order, a page size, a plan name.
+
+```php
+use Foamycastle\Validator\In;
+
+final class ListPostsQuery
+{
+    public function __construct(
+        #[In(['draft', 'published', 'archived'])]
+        public ?string $status = null,
+
+        #[In(['newest', 'oldest', 'popular'])]
+        public ?string $sort = null,
+
+        #[In(['10', '25', '50'])]
+        public ?string $perPage = null,
+    ) {
+    }
+}
+
+Validator::validate(new ListPostsQuery($_GET['status'] ?? null, $_GET['sort'] ?? null, $_GET['per_page'] ?? null));
+// ?status=deleted gives in_not_allowed at 'status'
+```
+
+**Values are compared strictly (`===`):** the type must match as well as the value. This matters most for numbers:
+
+| Allowed list | Accepts | Rejects |
+|---|---|---|
+| `['10', '25', '50']` | `'25'` | `25`, `'025'`, `' 25'` |
+| `[10, 25, 50]` | `25` | `'25'`, `25.0`, `'2.5e1'` |
+| `['draft', 'published']` | `'draft'` | `'Draft'`, `' draft'`, `true` |
+
+- **Form fields and query strings always arrive as strings,** so list strings for them, as in `$perPage` above. Decoded JSON keeps its numbers as numbers, so list ints there. Note that JSON `10.0` decodes to a float, which `[10, 25, 50]` rejects.
+- **Strict comparison is a safety feature.** With PHP's loose `==`, `true` would match every non-empty string and `'1e1'` would match `'10'`, so a JSON body could get past the check by sending `true`.
+- **Enum cases work, by identity:** `#[In([Status::Draft, Status::Published])]` allows only those two cases on a property that already holds a `Status`. The string `'draft'` doesn't match the case `Status::Draft`.
+- **`null` passes**, like every rule except `Required`. Don't put `null` in the list to allow it; add `#[Required]` to forbid it.
+- **The rejected value isn't included in the violation.**
+- **For an array of choices,** combine it with `Each`: `#[Each(new In(['red', 'green', 'blue']))]` reports each bad element, such as `colors.1`.
+- **Repeating it narrows the choices.** Two `#[In]` on one property only accept values that are in both lists.
+- **In the fluent API,** any array works, including one built at runtime: `Rules::create()->in($allowedPlans)`.
+
 ## Mistakes in rule declarations throw
 
 A rule declared with impossible arguments is a bug in your code, not bad input, so it throws an exception instead of becoming a violation. With attributes, this happens when the class is first validated; with `Rules`, when the chain is built.
@@ -394,6 +439,7 @@ A rule declared with impossible arguments is a bug in your code, not bad input, 
 | `UUID(variant: 7)` | `Exception\InvalidUUIDVariant` |
 | `Password(minLength: 0)`, or a `maxLength` below the `minLength` | `ValueError` |
 | `Username(minLength: 0)`, a `maxLength` below the `minLength`, or `separators` that aren't ASCII punctuation (a letter, digit, space or non-ASCII character) | `ValueError` |
+| `In([])`, an empty list | `ValueError` |
 | `Each()` with no rules | `Exception\NoRulesGiven` |
 | `Each(new Valid())`, or an option of the wrong type | `TypeError` |
 

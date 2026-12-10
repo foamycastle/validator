@@ -74,7 +74,7 @@ final readonly class UUID extends StringRule
     /**
      * @inheritDoc
      */
-    public function validateThis(mixed $value, string $path): array
+    public function validateThis(string $value, string $path): array
     {
         //hex check
         if(($result=preg_match('/^([a-f0-9]{8})(-?)([a-f0-9]{4})\2([a-f0-9]{4})\2([a-f0-9]{4})\2([a-f0-9]{12})\z/i',$value,$matches))==1){

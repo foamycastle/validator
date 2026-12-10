@@ -52,7 +52,7 @@ final readonly class Username extends StringRule
         }
     }
 
-    protected function validateThis(mixed $value, string $path): array
+    protected function validateThis(string $value, string $path): array
     {
         $violations = [];
         $usernameLength = strlen($value);

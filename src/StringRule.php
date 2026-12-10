@@ -59,5 +59,5 @@ abstract readonly class StringRule extends AbstractRule
         return $this->validateThis($value, $path);
     }
 
-    abstract protected function validateThis(mixed $value, string $path): array;
+    abstract protected function validateThis(string $value, string $path): array;
 }

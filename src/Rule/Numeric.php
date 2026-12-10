@@ -28,7 +28,7 @@ final readonly class Numeric extends StringRule
     /**
      * @inheritDoc
      */
-    public function validateThis(mixed $value, string $path): array
+    public function validateThis(string $value, string $path): array
     {
         if (!is_numeric($value)) {
             $paramsArray=[];

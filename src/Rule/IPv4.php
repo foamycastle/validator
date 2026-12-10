@@ -45,7 +45,7 @@ final readonly class IPv4 extends StringRule
 
     }
 
-    protected function validateThis(mixed $value, string $path): array
+    protected function validateThis(string $value, string $path): array
     {
         //run an initial attempt at filtration
         if(filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)===false) {

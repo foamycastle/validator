@@ -26,7 +26,7 @@ final readonly class Email extends StringRule
     /**
      * @inheritDoc
      */
-    public function validateThis(mixed $value, string $path): array
+    public function validateThis(string $value, string $path): array
     {
         //if email string is blank
         if ($value==''){

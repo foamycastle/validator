@@ -23,6 +23,7 @@ use Foamycastle\Validator\Rule\MinLength;
 use Foamycastle\Validator\Rule\Numeric;
 use Foamycastle\Validator\Rule\Password;
 use Foamycastle\Validator\Rule\Range;
+use Foamycastle\Validator\Rule\Regex;
 use Foamycastle\Validator\Rule\Required;
 use Foamycastle\Validator\Rule\Slug;
 use Foamycastle\Validator\Rule\Username;
@@ -262,5 +263,10 @@ final readonly class Rules implements Rule
     public function slug(...$flags):self
     {
         return $this->with(new Slug(...$flags));
+    }
+
+    public function regex(string $pattern, bool $match=true):self
+    {
+        return $this->with(new Regex($pattern, $match));
     }
 }

@@ -51,6 +51,8 @@ final class RulesTest extends TestCase
         yield 'integer'       => [Rules::create()->integer(), '4.5', 'integer_has_fraction', '4'];
         yield 'enum'          => [Rules::create()->enum(Status::class), 'deleted', 'enum_invalid_value', 'draft'];
         yield 'slug'          => [Rules::create()->slug(separator: '_'), 'my-post', 'slug_invalid_chars', 'my_post'];
+        yield 'regex'         => [Rules::create()->regex('/^[a-z]+\z/'), 'Abc', 'regex_no_match', 'abc'];
+        yield 'regex (not)'   => [Rules::create()->regex('/admin/i', match: false), 'Admin', 'regex_match', 'alice'];
         yield 'each'          => [Rules::create()->each(new Email()), ['bad'], 'email_malformed', ['a@b.co']];
         yield 'rule (custom)' => [Rules::create()->rule(new Required()), '', 'required_blank_string', 'x'];
     }

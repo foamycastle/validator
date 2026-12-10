@@ -46,6 +46,7 @@ final class RulesTest extends TestCase
         yield 'password'      => [Rules::create()->password(minLength: 10), 'Abcdef1!', 'password_too_short', 'Abcdefgh1!'];
         yield 'username'      => [Rules::create()->username(reserved: ['owner']), 'Owner', 'username_reserved_name', 'admin'];
         yield 'in'            => [Rules::create()->in(['draft', 'published']), 'deleted', 'in_not_allowed', 'draft'];
+        yield 'range'         => [Rules::create()->range(1, 10), '11', 'range_above', '10'];
         yield 'each'          => [Rules::create()->each(new Email()), ['bad'], 'email_malformed', ['a@b.co']];
         yield 'rule (custom)' => [Rules::create()->rule(new Required()), '', 'required_blank_string', 'x'];
     }

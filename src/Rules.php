@@ -204,4 +204,15 @@ final readonly class Rules implements Rule
     {
         return $this->with(new In($values));
     }
+
+    /**
+     * Compare a value against a range of numbers
+     * @param mixed $min
+     * @param mixed $max
+     * @return self
+     */
+    public function range(int|float|null $min=null, int|float|null $max=null):self
+    {
+        return $this->with(new Range($min, $max));
+    }
 }

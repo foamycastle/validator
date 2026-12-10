@@ -29,6 +29,15 @@ abstract readonly class NumberRule extends AbstractRule
             $value = $number[0]+0;
         }
 
+        if(!(is_int($value) || is_float($value))) return [
+            self::violation(
+                "Invalid type",
+                $path,
+                self::INVALID_TYPE,
+                ['type'=>get_debug_type($value)]
+            )
+        ];
+
         //fail infinite values
         if (is_infinite($value)){
             return [
@@ -48,16 +57,6 @@ abstract readonly class NumberRule extends AbstractRule
                 )
             ];
         }
-
-        if(!(is_int($value) || is_float($value))) return [
-            self::violation(
-                "Invalid type",
-                $path,
-                self::INVALID_TYPE,
-                ['type'=>get_debug_type($value)]
-            )
-        ];
-
 
         return $this->validateThis($value, $path);
     }

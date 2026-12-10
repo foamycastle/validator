@@ -231,6 +231,7 @@ $result->isValid();
 | `ipv4(allowPrivate: false, ...)` | `#[IPv4(...)]` |
 | `password(minLength: 12, ...)` | `#[Password(...)]` |
 | `username(separators: '_', ...)` | `#[Username(...)]` |
+| `slug(separator: '_', ...)` | `#[Slug(...)]` |
 | `in(array $values)` | `#[In(...)]` |
 | `range(int\|float\|null $min = null, int\|float\|null $max = null)` | `#[Range(...)]` |
 | `integer()` | `#[Integer]` |
@@ -244,7 +245,7 @@ Shared conventions:
 
 - **`null` passes every rule except `Required`.** A rule only checks values that are present; whether a value must be present is `Required`'s job. So an optional field can still have, say, a minimum length.
 - **Nothing is trimmed.** `' 42'` and `"a@b.co\n"` are checked exactly as given.
-- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric`, `Password`, `Username` and `UUID`.
+- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric`, `Password`, `Slug`, `Username` and `UUID`.
 - **Number rules accept ints, floats and plain decimal strings** such as `'42'`, `'-3'` and `'4.5'`. Strings are converted only for the check; your value isn't changed. Other strings (`' 5'`, `'+5'`, `'1e3'`, `'05'`, `'0x5'`) and other types get `<rule>_invalid_type`, `NAN` gets `<rule>_is_nan`, and `INF`/`-INF` get `<rule>_infinity`. The number rules are `Integer` and `Range`.
 - **Every attribute is repeatable**, except `#[Valid]`.
 
@@ -261,6 +262,7 @@ Shared conventions:
 | `IPv4(...)` | A dotted-decimal IPv4 address, using PHP's `FILTER_VALIDATE_IP`: no leading zeros, shorthand, hex, whitespace, CIDR suffix or port. Optional range checks, below. | `ipv4_invalid_format`, plus one code per range |
 | `Password(...)` | A length range and up to four character requirements, reporting every one that fails. See [Password](#password), below. | `password_too_short`, `password_too_long`, `password_no_lowercase`, `password_no_uppercase`, `password_no_digit`, `password_no_symbol`, `password_invalid_encoding` |
 | `Username(...)` | A public username: ASCII letters, digits and a few separators, starting with a letter, not a reserved name. Reports every problem it finds. See [Username](#username), below. | `username_too_short`, `username_too_long`, `username_invalid_chars`, `username_invalid_start`, `username_invalid_end`, `username_consecutive_separators`, `username_reserved_name` |
+| `Slug(...)` | A URL slug such as `my-first-post`: lowercase ASCII letters and digits in groups joined by one separator. Reports only the first problem it finds. See [Slug](#slug), below. | `slug_too_short`, `slug_too_long`, `slug_invalid_encoding`, `slug_invalid_chars`, `slug_invalid_start`, `slug_invalid_end`, `slug_consecutive_separators` |
 | `In(array $values)` | The value is one of the listed values, compared strictly (`===`). Works with strings, numbers and enum cases. See [In](#in), below. | `in_not_allowed` |
 | `Enum(string $enum)` | The value is one of a backed enum's values (`Status::tryFrom($value)` finds a case), or is already a case of that enum. Accepts int strings like `'1'` for int-backed enums. See [Enum](#enum), below. | `enum_invalid_value`, `enum_invalid_type`, `enum_extract_failed` |
 | `Integer` | A whole number that fits in a PHP `int`: an int, or a string like `'42'`. Rejects fractions, whole floats such as `4.0`, and numbers too large for an `int`. See [Integer](#integer), below. | `integer_has_fraction`, `integer_is_float`, `integer_out_of_range`, `integer_invalid_type`, `integer_is_nan`, `integer_infinity` |
@@ -391,6 +393,69 @@ public ?string $handle = null;
 - **The `reserved` list in an attribute must be written out** (`['admin', 'root']`), because attribute arguments have to be constant. To use a list from a file or a database, use the fluent API, where any array works: `Rules::create()->username(reserved: $names)`.
 - **Nothing is trimmed or converted.** `' john'` fails because of the space; it isn't quietly turned into `john`.
 - **It can't tell whether a name is taken.** That needs your database. If names may contain uppercase, make that check ignore case, or `John` and `john` can both register and look like the same person.
+
+### Slug
+
+`Slug` checks the part of a URL that names a page, such as `my-first-post` in `/blog/my-first-post`. Slugs end up in links that people copy, share and bookmark, so the rule accepts only characters that never need escaping and can't be confused with each other: lowercase ASCII letters, digits, and one separator between words.
+
+A typical form for creating a blog post, where the author can edit the suggested slug:
+
+```php
+use Foamycastle\Validator\Rule\MaxLength;
+use Foamycastle\Validator\Rule\Required;
+use Foamycastle\Validator\Rule\Slug;
+
+final class CreatePost
+{
+    public function __construct(
+        #[Required]
+        #[MaxLength(200)]
+        public ?string $title = null,
+
+        #[Required]
+        #[Slug(maxLength: 80)]
+        public ?string $slug = null,
+    ) {
+    }
+}
+
+Validator::validate(new CreatePost('My First Post', 'My-First-Post'))->codes();
+// ['slug_invalid_chars']
+```
+
+With the defaults, `my-first-post`, `top-10-tips`, `2026` and `a` pass. The checks run in the order below, and **only the first one that fails is reported**, so `-My-Post` gets just `slug_invalid_start`:
+
+| Check | Fails with | Example |
+|---|---|---|
+| Only ASCII characters | `slug_invalid_encoding`, with the detected encoding in `params['encoding']` | `café`, `pаypal` (Cyrillic `а`) |
+| Not empty | `slug_too_short`, with `params: ['min_bytes' => 1]` | `''` |
+| At most `maxLength` bytes | `slug_too_long`, with `params: ['max_bytes' => 4096]` | 4097 bytes |
+| At least `minLength` bytes | `slug_too_short`, with `params: ['min_bytes' => ...]` | `ab` with `minLength: 3` |
+| Doesn't start with the separator | `slug_invalid_start` | `-post`, `-` |
+| Doesn't end with the separator | `slug_invalid_end` | `post-` |
+| Only `a–z`, `0–9` and the separator | `slug_invalid_chars` | `My-Post`, `my post`, `my_post`, `"post\n"` |
+| No two separators in a row | `slug_consecutive_separators` | `my--post` |
+
+| Option | Default | Meaning |
+|---|---|---|
+| `separator` | `'-'` | The one character allowed between words. Must be a single ASCII punctuation character. Choosing another one also rejects `-`. |
+| `minLength` | `1` | Shortest allowed slug, in bytes. Must be 1 or more. |
+| `maxLength` | `4096` | Longest allowed slug, in bytes. Can't be above `4096`, or below `minLength`. |
+
+Because only ASCII passes, bytes and characters are the same thing here.
+
+```php
+// Underscores between words, 3 to 60 characters:
+#[Slug(separator: '_', minLength: 3, maxLength: 60)]
+public ?string $handle = null;
+```
+
+- **Uppercase is never allowed.** `My-Post` and `my-post` would otherwise be two different slugs that look the same, and on a case-insensitive database collation or file system they can clash. Lowercase the title when you build the slug.
+- **It checks a slug, it doesn't make one.** Turning `"Café: Top 10!"` into `cafe-top-10` is up to your code; this rule tells you whether the result is acceptable.
+- **Nothing is trimmed.** `' my-post'` and `"my-post\n"` fail; they aren't quietly cleaned up.
+- **It can't tell whether a slug is taken.** That needs your database.
+- **An empty string fails** with `slug_too_short`, even without `Required`. Use `null` for "no slug given".
+- **In the fluent API:** `Rules::create()->slug(maxLength: 80)`. Pass options by name.
 
 ### In
 
@@ -611,6 +676,8 @@ A rule declared with impossible arguments is a bug in your code, not bad input, 
 | `UUID(variant: 7)` | `Exception\InvalidUUIDVariant` |
 | `Password(minLength: 0)`, or a `maxLength` below the `minLength` | `ValueError` |
 | `Username(minLength: 0)`, a `maxLength` below the `minLength`, or `separators` that aren't ASCII punctuation (a letter, digit, space or non-ASCII character) | `ValueError` |
+| `Slug(minLength: 0)` or a `maxLength` above 4096, or a `separator` that isn't exactly one ASCII punctuation character (empty, two characters, a letter, digit or space) | `ValueError` |
+| `Slug(...)` with a `minLength` above the `maxLength`, or a non-ASCII `separator` such as `—` | `InvalidArgumentException` |
 | `In([])`, an empty list | `ValueError` |
 | `Range()` with neither limit, or a `min` greater than the `max` | `InvalidArgumentException` |
 | `Enum(...)` with a pure enum, or a class that isn't a backed enum | `InvalidArgumentException` |

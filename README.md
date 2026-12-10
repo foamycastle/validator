@@ -427,7 +427,7 @@ With the defaults, `my-first-post`, `top-10-tips`, `2026` and `a` pass. The chec
 
 | Check | Fails with | Example |
 |---|---|---|
-| Only ASCII characters | `slug_invalid_encoding`, with the detected encoding in `params['encoding']` | `café`, `pаypal` (Cyrillic `а`) |
+| Only ASCII characters | `slug_invalid_encoding`, with `params: ['encoding' => 'UTF-8']`, or `'indeterminate'` for bytes that aren't valid UTF-8 | `café`, `pаypal` (Cyrillic `а`), `"post\xff"` |
 | Not empty | `slug_too_short`, with `params: ['min_bytes' => 1]` | `''` |
 | At most `maxLength` bytes | `slug_too_long`, with `params: ['max_bytes' => 4096]` | 4097 bytes |
 | At least `minLength` bytes | `slug_too_short`, with `params: ['min_bytes' => ...]` | `ab` with `minLength: 3` |

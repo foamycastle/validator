@@ -232,6 +232,7 @@ $result->isValid();
 | `password(minLength: 12, ...)` | `#[Password(...)]` |
 | `username(separators: '_', ...)` | `#[Username(...)]` |
 | `in(array $values)` | `#[In(...)]` |
+| `range(int\|float\|null $min = null, int\|float\|null $max = null)` | `#[Range(...)]` |
 | `each(Rule ...$rules)` | `#[Each(...)]` |
 | `rule(Rule $rule)` | any rule object, including your own or another chain |
 
@@ -258,6 +259,7 @@ Shared conventions:
 | `Password(...)` | A length range and up to four character requirements, reporting every one that fails. See [Password](#password), below. | `password_too_short`, `password_too_long`, `password_no_lowercase`, `password_no_uppercase`, `password_no_digit`, `password_no_symbol`, `password_invalid_encoding` |
 | `Username(...)` | A public username: ASCII letters, digits and a few separators, starting with a letter, not a reserved name. Reports every problem it finds. See [Username](#username), below. | `username_too_short`, `username_too_long`, `username_invalid_chars`, `username_invalid_start`, `username_invalid_end`, `username_consecutive_separators`, `username_reserved_name` |
 | `In(array $values)` | The value is one of the listed values, compared strictly (`===`). Works with strings, numbers and enum cases. See [In](#in), below. | `in_not_allowed` |
+| `Range(int\|float\|null $min = null, int\|float\|null $max = null)` | A number is between the limits, both included; either limit may be left out. Accepts ints, floats and plain decimal strings like `'5.5'`. See [Range](#range), below. | `range_below`, `range_above`, `range_invalid_type`, `range_is_nan`, `range_infinity` |
 | `Each(Rule ...$rules)` | Runs its rules on every element of an array. See [Arrays of plain values](#arrays-of-plain-values-each). | `each_invalid_type` |
 | `Valid` | Not a rule: a marker telling the `Validator` to validate the object or array a property holds. See [Nested objects](#nested-objects-valid). | none |
 
@@ -428,6 +430,64 @@ Validator::validate(new ListPostsQuery($_GET['status'] ?? null, $_GET['sort'] ??
 - **Repeating it narrows the choices.** Two `#[In]` on one property only accept values that are in both lists.
 - **In the fluent API,** any array works, including one built at runtime: `Rules::create()->in($allowedPlans)`.
 
+### Range
+
+`Range` checks that a **number's value** is between two limits. It's the counterpart to `MinLength` and `MaxLength`, which measure the length of a string or array, not the size of a number. Use it for quantities, prices, ages, ratings, page sizes, percentages and the like.
+
+```php
+use Foamycastle\Validator\Range;
+
+final class AddToCart
+{
+    public function __construct(
+        #[Required]
+        #[Range(1, 99)]
+        public int|string|null $quantity = null,
+
+        #[Range(min: 0)]
+        public int|float|string|null $tip = null,
+
+        #[Range(1, 5)]
+        public int|string|null $rating = null,
+    ) {
+    }
+}
+
+Validator::validate(new AddToCart($_POST['quantity'] ?? null, $_POST['tip'] ?? null, $_POST['rating'] ?? null));
+// quantity=0 gives range_below; rating=6 gives range_above; tip=-1 gives range_below
+```
+
+- **Both limits are included:** `Range(1, 99)` accepts `1` and `99`.
+- **Either limit can be left out** for a one-sided range: `Range(min: 0)` allows any number from 0 up, and `Range(max: 100)` any number up to 100. Name the argument when you give only one.
+- **Limits can be ints or floats, and negative:** `Range(-10.5, 10.5)`.
+
+**What counts as a number:**
+
+| Value | Result |
+|---|---|
+| ints and floats: `5`, `5.5`, `-3` | compared as they are |
+| plain decimal strings: `'5'`, `'-3'`, `'5.5'`, `'10.0'` | compared as numbers, so form and query-string input works |
+| other numeric-looking strings: `' 5'`, `'5 '`, `'+5'`, `'.5'`, `'5.'`, `'1e1'`, `'05'`, `'0x5'`, `'1,000'` | `range_invalid_type` |
+| `true`, arrays, objects | `range_invalid_type` |
+| `NAN` | `range_is_nan` |
+| `INF`, `-INF` | `range_infinity`, even on a one-sided range |
+| `null` | passes, as with every rule except `Required` |
+
+| Code | When | Params |
+|---|---|---|
+| `range_below` | the number is less than `min` | the limits that were set, e.g. `['min' => 1, 'max' => 99]` |
+| `range_above` | the number is greater than `max` | the same |
+| `range_invalid_type` | not a number or a plain decimal string | `['type' => 'string']` |
+| `range_is_nan`, `range_infinity` | `NAN`, or an infinite float | none |
+
+- **Strings are only converted for the comparison.** The value on your object isn't changed; `'5'` stays the string `'5'`.
+- **Only plain decimals are accepted as strings**, so `'1e3'`, `'0x10'` and `' 5'` can't sneak in as numbers. If your input may contain spaces, that's for your code to handle; the validator never trims.
+- **The submitted value isn't included in the violation;** only the limits are.
+- **Very large numbers lose exactness.** A whole-number string too big for a PHP integer is compared as a float, which is only exact to about 15–16 digits. This only matters for limits near `PHP_INT_MAX` (about 9.2 × 10¹⁸): one more than `PHP_INT_MAX` still passes `Range(max: PHP_INT_MAX)`.
+- **Repeating it narrows the range.** `#[Range(1, 100)] #[Range(min: 10)]` accepts 10 to 100.
+- **For arrays of numbers,** combine it with `Each`: `#[Each(new Range(0, 5))]`.
+- **In the fluent API:** `Rules::create()->range(1, 99)`, or `->range(min: 0)` for one side.
+
 ## Mistakes in rule declarations throw
 
 A rule declared with impossible arguments is a bug in your code, not bad input, so it throws an exception instead of becoming a violation. With attributes, this happens when the class is first validated; with `Rules`, when the chain is built.
@@ -440,6 +500,7 @@ A rule declared with impossible arguments is a bug in your code, not bad input, 
 | `Password(minLength: 0)`, or a `maxLength` below the `minLength` | `ValueError` |
 | `Username(minLength: 0)`, a `maxLength` below the `minLength`, or `separators` that aren't ASCII punctuation (a letter, digit, space or non-ASCII character) | `ValueError` |
 | `In([])`, an empty list | `ValueError` |
+| `Range()` with neither limit, or a `min` greater than the `max` | `InvalidArgumentException` |
 | `Each()` with no rules | `Exception\NoRulesGiven` |
 | `Each(new Valid())`, or an option of the wrong type | `TypeError` |
 

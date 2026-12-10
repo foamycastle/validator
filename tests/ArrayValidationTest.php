@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
-use Foamycastle\Validator\Required;
+use Foamycastle\Validator\Rule\Required;
+use Foamycastle\Validator\Rule\Valid;
 use Foamycastle\Validator\Tests\Fixtures\Address;
 use Foamycastle\Validator\Tests\Fixtures\Customer;
 use Foamycastle\Validator\Tests\Fixtures\Node;
-use Foamycastle\Validator\Valid;
 use Foamycastle\Validator\ValidationResult;
 use Foamycastle\Validator\Validator;
 use Generator;

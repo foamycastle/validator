@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Foamycastle\Validator\Tests;
 
 use Foamycastle\Validator\Exception\InvalidCountableValue;
-use Foamycastle\Validator\MinLength;
+use Foamycastle\Validator\Rule\MinLength;
+use Foamycastle\Validator\Rule\Valid;
 use Foamycastle\Validator\Tests\Fixtures\CountedDto;
 use Foamycastle\Validator\Tests\Fixtures\CountingRule;
 use Foamycastle\Validator\Tests\Fixtures\Order;
-use Foamycastle\Validator\Valid;
 use Foamycastle\Validator\Validator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;

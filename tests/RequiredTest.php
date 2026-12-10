@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Foamycastle\Validator\Tests;
 
 use ArrayObject;
-use Foamycastle\Validator\Required;
+use Foamycastle\Validator\Rule\Required;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;

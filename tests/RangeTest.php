@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
-use Foamycastle\Validator\Each;
 use Foamycastle\Validator\NumberRule;
-use Foamycastle\Validator\Range;
+use Foamycastle\Validator\Rule\Each;
+use Foamycastle\Validator\Rule\Range;
 use Foamycastle\Validator\Validator;
 use Foamycastle\Validator\Violation;
 use InvalidArgumentException;

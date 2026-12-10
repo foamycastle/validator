@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests\Fixtures;
 
-use Foamycastle\Validator\MinLength;
+use Foamycastle\Validator\Rule\MinLength;
 
 /** Bottom of a three-level hierarchy. */
 final class ChildRedeclaringRules extends ParentWithPrivateRules

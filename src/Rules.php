@@ -10,6 +10,21 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator;
 
+use Foamycastle\Validator\Rule\Alphanumeric;
+use Foamycastle\Validator\Rule\Each;
+use Foamycastle\Validator\Rule\Email;
+use Foamycastle\Validator\Rule\Hexadecimal;
+use Foamycastle\Validator\Rule\In;
+use Foamycastle\Validator\Rule\IPv4;
+use Foamycastle\Validator\Rule\MaxLength;
+use Foamycastle\Validator\Rule\MinLength;
+use Foamycastle\Validator\Rule\Numeric;
+use Foamycastle\Validator\Rule\Password;
+use Foamycastle\Validator\Rule\Range;
+use Foamycastle\Validator\Rule\Required;
+use Foamycastle\Validator\Rule\Username;
+use Foamycastle\Validator\Rule\UUID;
+
 final readonly class Rules implements Rule
 {
     private function __construct(private array $rules=[])

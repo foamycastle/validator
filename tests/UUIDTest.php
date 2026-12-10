@@ -6,8 +6,8 @@ namespace Foamycastle\Validator\Tests;
 
 use Foamycastle\Validator\Exception\InvalidUUIDVariant;
 use Foamycastle\Validator\Exception\InvalidUUIDVersion;
+use Foamycastle\Validator\Rule\UUID;
 use Foamycastle\Validator\StringRule;
-use Foamycastle\Validator\UUID;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;

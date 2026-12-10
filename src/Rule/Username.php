@@ -7,9 +7,10 @@
 */
 
 
-namespace Foamycastle\Validator;
+namespace Foamycastle\Validator\Rule;
 
 use Attribute;
+use Foamycastle\Validator\StringRule;
 use ValueError;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]

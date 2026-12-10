@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests\Fixtures;
 
-use Foamycastle\Validator\Email;
-use Foamycastle\Validator\Valid;
+use Foamycastle\Validator\Rule\Email;
+use Foamycastle\Validator\Rule\Valid;
 
 final class Customer
 {

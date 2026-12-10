@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
-use Foamycastle\Validator\Each;
-use Foamycastle\Validator\Email;
 use Foamycastle\Validator\Exception\InvalidCountableValue;
 use Foamycastle\Validator\Exception\NoRulesGiven;
-use Foamycastle\Validator\Required;
 use Foamycastle\Validator\Rule;
+use Foamycastle\Validator\Rule\Each;
+use Foamycastle\Validator\Rule\Email;
+use Foamycastle\Validator\Rule\Required;
+use Foamycastle\Validator\Rule\Valid;
 use Foamycastle\Validator\Rules;
-use Foamycastle\Validator\Valid;
 use Foamycastle\Validator\ValidationResult;
 use Foamycastle\Validator\Violation;
 use PHPUnit\Framework\Attributes\CoversClass;

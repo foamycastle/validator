@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
-use Foamycastle\Validator\Each;
-use Foamycastle\Validator\In;
+use Foamycastle\Validator\Rule\Each;
+use Foamycastle\Validator\Rule\In;
 use Foamycastle\Validator\Tests\Fixtures\Status;
 use Foamycastle\Validator\Validator;
 use Foamycastle\Validator\Violation;

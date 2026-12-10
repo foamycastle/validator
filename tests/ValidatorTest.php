@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Foamycastle\Validator\Tests;
 
-use Foamycastle\Validator\Email;
 use Foamycastle\Validator\Exception\InvalidCountableValue;
-use Foamycastle\Validator\IPv4;
-use Foamycastle\Validator\MinLength;
-use Foamycastle\Validator\Required;
+use Foamycastle\Validator\Rule\Email;
+use Foamycastle\Validator\Rule\IPv4;
+use Foamycastle\Validator\Rule\MinLength;
+use Foamycastle\Validator\Rule\Required;
 use Foamycastle\Validator\Tests\Fixtures\ChildRedeclaringRules;
 use Foamycastle\Validator\Tests\Fixtures\HasPrivateRule;
 use Foamycastle\Validator\Tests\Fixtures\ParentWithPrivateRules;

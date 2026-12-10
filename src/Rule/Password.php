@@ -7,7 +7,7 @@
 */
 
 
-namespace Foamycastle\Validator;
+namespace Foamycastle\Validator\Rule;
 
 use Attribute;
 use Foamycastle\Validator\StringRule;

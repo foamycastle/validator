@@ -7,12 +7,10 @@
 */
 
 
-namespace Foamycastle\Validator;
+namespace Foamycastle\Validator\Rule;
 
 use Attribute;
-use Stringable;
-use Throwable;
-use function Sodium\add;
+use Foamycastle\Validator\StringRule;
 
 #[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
 final readonly class IPv4 extends StringRule

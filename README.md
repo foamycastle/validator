@@ -33,7 +33,10 @@ composer require foamycastle/validator:dev-master
 ## Quick start
 
 ```php
-use Foamycastle\Validator\Rule\Email;use Foamycastle\Validator\Rule\MinLength;use Foamycastle\Validator\Rule\Required;use Foamycastle\Validator\Validator;
+use Foamycastle\Validator\Rule\Email;
+use Foamycastle\Validator\Rule\MinLength;
+use Foamycastle\Validator\Rule\Required;
+use Foamycastle\Validator\Validator;
 
 final class Signup
 {

@@ -1,0 +1,345 @@
+# foamycastle/validator
+
+A PHP 8.4 library for validating data: single values, arrays and objects.
+
+It only **checks** data and reports what's wrong. It never converts, trims or fixes anything. Every failure is reported as a `Violation` with a stable, machine-readable **code** (like `email_malformed`) and a **path** saying where it happened (like `customer.address.zip`).
+
+There are two ways to declare rules, and they use the same rule classes:
+
+- **Attributes** on the properties of a class, checked with `Validator::validate($object)`.
+- **A fluent chain**, for single values: `Rules::create()->required()->email()->check($value)`.
+
+## Requirements
+
+- PHP 8.4 or later
+- The `mbstring` extension
+
+## Installation
+
+Add the GitHub repository to your project's `composer.json`, then require the package:
+
+```json
+{
+    "repositories": [
+        { "type": "vcs", "url": "https://github.com/foamycastle/validator" }
+    ]
+}
+```
+
+```bash
+composer require foamycastle/validator:dev-master
+```
+
+## Quick start
+
+```php
+use Foamycastle\Validator\Email;
+use Foamycastle\Validator\MinLength;
+use Foamycastle\Validator\Required;
+use Foamycastle\Validator\Validator;
+
+final class Signup
+{
+    public function __construct(
+        #[Required]
+        #[Email]
+        public ?string $email = null,
+
+        #[Required]
+        #[MinLength(8)]
+        public ?string $password = null,
+    ) {
+    }
+}
+
+$result = Validator::validate(new Signup('not-an-email', 'short'));
+
+$result->isValid();          // false
+$result->codes();            // ['email_malformed', 'min_length_toofew_chars']
+$result->forPath('email');   // [Violation { code: 'email_malformed', path: 'email', ... }]
+```
+
+## Reading the result
+
+`Validator::validate()` and `Rules::check()` both return a `ValidationResult`:
+
+| Member | Returns |
+|---|---|
+| `isValid()` | `true` when there are no violations |
+| `violations` | every `Violation`, as a list |
+| `codes()` | the code of every violation, in order |
+| `forPath(string $path)` | the violations for exactly that path (`'address'` does not match `'address.zip'`) |
+
+Each `Violation` is a read-only object with four public properties:
+
+| Property | Example | Meaning |
+|---|---|---|
+| `code` | `'min_length_toofew_chars'` | Stable key for the failure. Match on this, not on the message. |
+| `path` | `'customer.address.zip'` | Where the failure is. Property names, joined with dots; array keys are included. |
+| `message` | `'Must be at least 8 characters.'` | A short description. Also what `(string) $violation` returns. |
+| `params` | `['actual' => 5, 'expected' => 8]` | Measurements that explain the failure, such as lengths or a type name. |
+
+**The submitted value never appears in a violation**, neither in the message nor in the params. Violations are often logged or sent back in API responses, and the value might be a password, an email address or an IP address.
+
+## Validating objects with attributes
+
+`Validator::validate(object $data)` checks every property of the object that has rule attributes:
+
+- **All non-static properties count:** public, protected and private, constructor-promoted ones, private properties inherited from parent classes, and properties from traits.
+- **A typed property that was never assigned counts as `null`.** `#[Required]` reports it, and other rules skip it.
+- **Attributes that aren't rules are ignored**, and never instantiated.
+- **Rules on a property run in the order they're written.** All of them run; one failing doesn't stop the others.
+- **Paths are property names**, never class names.
+
+One PHP rule to know about: **attributes are not inherited when a property is redeclared.** If a parent class has `#[Required] protected $name` and a child declares `protected $name` again, only the child's declaration counts.
+
+### Nested objects: `#[Valid]`
+
+Mark a property `#[Valid]` to validate the object it holds. Nested violations get the property's path as a prefix:
+
+```php
+use Foamycastle\Validator\Valid;
+
+final class Address
+{
+    public function __construct(
+        #[Required]
+        public ?string $zip = null,
+    ) {
+    }
+}
+
+final class Customer
+{
+    public function __construct(
+        #[Email]
+        public ?string $email = null,
+
+        #[Required]
+        #[Valid]
+        public ?Address $address = null,
+    ) {
+    }
+}
+
+Validator::validate(new Customer('a@b.co', new Address()))->codes();
+// ['required_null'] at path 'address.zip'
+```
+
+- **`#[Valid]` on `null` checks nothing.** Add `#[Required]` if the object must be there.
+- **The property's own rules run first**, so `#[Required] #[Valid]` reports a missing object.
+- **Only properties marked `#[Valid]` are entered.** An object without it, like a `DateTimeImmutable`, is never walked into.
+- **Cycles are safe.** An object is skipped only when it's already being validated further up, so `$a->next->next === $a` stops. An object used in two places, such as one address as both `billing` and `shipping`, is validated at both paths.
+
+### Arrays of objects
+
+`#[Valid]` on an array validates every object in it. The array key becomes part of the path:
+
+```php
+final class Order
+{
+    /** @param list<Address> $addresses */
+    public function __construct(
+        #[Valid]
+        public array $addresses = [],
+    ) {
+    }
+}
+
+Validator::validate(new Order([new Address('12345'), new Address()]))->forPath('addresses.1.zip');
+// [Violation { code: 'required_null', ... }]
+```
+
+Arrays inside arrays are followed the same way (`grid.0.1.zip`), string keys appear as they are (`addresses.home.zip`), and elements that aren't objects or arrays are ignored.
+
+Only real arrays are walked. A generator or a collection object such as `ArrayObject` is treated as an object, so validation never consumes a generator.
+
+### Arrays of plain values: `#[Each]`
+
+`#[Each(...)]` runs its rules on every element of an array. PHP lets you write `new` inside attribute arguments:
+
+```php
+use Foamycastle\Validator\Each;
+
+final class Newsletter
+{
+    public function __construct(
+        #[Required]
+        #[Each(new Required(), new Email())]
+        public array $recipients = [],
+    ) {
+    }
+}
+
+Validator::validate(new Newsletter(['a@b.co', 'bad', null]))->codes();
+// ['email_malformed', 'required_null'] at 'recipients.1' and 'recipients.2'
+```
+
+- **Element violations keep the inner rule's code**, so a bad address is `email_malformed` wherever it appears. `Each` only adds `each_invalid_type`, when the value isn't an array.
+- **`null` and `[]` pass.** Use `#[Required]` on the property to require a non-empty array.
+- **Inner arrays are given to the rules whole**, so `new Each(new MinLength(2))` measures each inner array. Nest `Each` to check the elements of inner arrays: `#[Each(new Each(new Email()))]` reports paths like `recipients.0.1`.
+- For arrays of objects, use `#[Valid]` instead. `new Each(new Valid())` is a `TypeError`, because `Valid` isn't a rule.
+
+## The fluent API: `Rules`
+
+`Rules` builds a chain of the same rule objects, for checking single values without a class:
+
+```php
+use Foamycastle\Validator\Rules;
+
+$result = Rules::create()
+    ->required()
+    ->email()
+    ->check($input, 'email');
+
+$result->isValid();
+```
+
+- **`check(mixed $value, string $path = '')`** returns a `ValidationResult`. The path is optional; pass a name so violations say which field they're about.
+- **Rules run in the order they were added.**
+- **Each method returns a new chain** and leaves the original unchanged, so a partly built chain can be reused and branched:
+
+  ```php
+  $base = Rules::create()->required();
+  $email = $base->email();      // required + email
+  $name = $base->minlength(2);  // required + minlength; $base is unchanged
+  ```
+
+- **A chain is itself a `Rule`.** You can pass it to `each()`, to `new Each(...)`, or into another chain with `rule()`:
+
+  ```php
+  Rules::create()
+      ->required()
+      ->maxlength(10)
+      ->each(Rules::create()->required()->email())
+      ->check($emails, 'emails');
+  // rules before each() apply to the array; the ones inside apply to each element
+  ```
+
+- **Mistakes fail while the chain is built**, not when a value is checked: `minlength(0)`, `each()` with no rules, a misspelled option name, or an option of the wrong type (`ipv4(allowPrivate: 'no')` is a `TypeError`).
+
+| Method | Same as |
+|---|---|
+| `required()` | `#[Required]` |
+| `minlength(int $length, string $encoding = 'UTF-8')` | `#[MinLength(...)]` |
+| `maxlength(int $length, string $encoding = 'UTF-8')` | `#[MaxLength(...)]` |
+| `email(bool $allowUnicode = false)` | `#[Email(...)]` |
+| `alphanumeric()` | `#[Alphanumeric]` |
+| `numeric()` | `#[Numeric]` |
+| `hexadecimal(bool $signed = false)` | `#[Hexadecimal(...)]` |
+| `uuid(version: ..., variant: ...)` | `#[UUID(...)]` |
+| `ipv4(allowPrivate: false, ...)` | `#[IPv4(...)]` |
+| `each(Rule ...$rules)` | `#[Each(...)]` |
+| `rule(Rule $rule)` | any rule object, including your own or another chain |
+
+## Rule reference
+
+Shared conventions:
+
+- **`null` passes every rule except `Required`.** A rule only checks values that are present; whether a value must be present is `Required`'s job. So an optional field can still have, say, a minimum length.
+- **Nothing is trimmed.** `' 42'` and `"a@b.co\n"` are checked exactly as given.
+- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric` and `UUID`.
+- **Every attribute is repeatable**, except `#[Valid]`.
+
+| Rule | Checks | Codes |
+|---|---|---|
+| `Required` | The value is present: not `null`, not a blank string (whitespace only), not an empty array or `Countable`. `0`, `'0'` and `false` count as present. | `required_null`, `required_blank_string`, `required_empty_countable` |
+| `MinLength(int $minLength, string $encoding = 'UTF-8')` | A string has at least that many characters (`mb_strlen` in the given encoding), or an array/`Countable` has at least that many elements. The minimum must be 1 or more. | `min_length_toofew_chars`, `min_length_toofew_elements`, `min_length_invalid_type` |
+| `MaxLength(int $length, string $encoding = 'UTF-8')` | A string has at most that many characters, or an array/`Countable` at most that many elements. | `max_length_exceeded`, `max_length_invalid_type` |
+| `Email(bool $allowUnicode = false)` | A single email address, using PHP's `FILTER_VALIDATE_EMAIL`. Unicode in the part before `@` only with `allowUnicode: true`; Unicode domains must be in punycode. IP-literal domains like `user@[127.0.0.1]` pass. | `email_blank`, `email_malformed` |
+| `Alphanumeric` | Only letters, combining marks and decimal digits, in any script (`é`, `日本語` and `٣` pass; spaces, `-`, `_` and `.` don't). | `alphanumeric_blank`, `alphanumeric_not_alnum` |
+| `Numeric` | PHP's `is_numeric()`: ints, floats and numeric strings such as `'-3.5'`, `'1e5'` and `' 42 '`. Floats pass as they are, including `INF` and `NAN`. | `numeric_fail_numeric` |
+| `Hexadecimal(bool $signed = false)` | Only hex digits. Without a prefix, any length passes (for hashes and IDs). With a `0x`/`0X` prefix, the value must also fit in a PHP integer: unsigned up to `PHP_INT_MAX`, or with `signed: true`, any value of up to 16 digits (8 on 32-bit PHP), read as two's complement. | `hexadecimal_not_hex`, `hexadecimal_too_long` |
+| `UUID(int\|string\|null $version = null, ?int $variant = null)` | A UUID, with or without hyphens (but not a mix). Optionally a specific version (`0`–`15`, or one hex digit such as `'a'`) and variant (`UUID::VARIANT_NCS`, `UUID::VARIANT_RFC` or `UUID::VARIANT_MICROSOFT`). | `uuid_invalid_chars`, `uuid_segmentation`, `uuid_version_mismatch`, `uuid_variant_mismatch` |
+| `IPv4(...)` | A dotted-decimal IPv4 address, using PHP's `FILTER_VALIDATE_IP`: no leading zeros, shorthand, hex, whitespace, CIDR suffix or port. Optional range checks, below. | `ipv4_invalid_format`, plus one code per range |
+| `Each(Rule ...$rules)` | Runs its rules on every element of an array. See [Arrays of plain values](#arrays-of-plain-values-each). | `each_invalid_type` |
+| `Valid` | Not a rule: a marker telling the `Validator` to validate the object or array a property holds. See [Nested objects](#nested-objects-valid). | none |
+
+### IPv4 ranges
+
+Every flag defaults to `true` (allowed). Set one to `false` to reject that range:
+
+```php
+#[IPv4(allowPrivate: false, allowLoopback: false)]
+public ?string $serverIp = null;
+```
+
+| Flag | Rejects | Code |
+|---|---|---|
+| `allowPrivate` | `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | `ipv4_private` |
+| `allowNat` | `100.64.0.0/10` (carrier-grade NAT) | `ipv4_nat` |
+| `allowLoopback` | `127.0.0.0/8` | `ipv4_loopback` |
+| `allowLinkLocal` | `169.254.0.0/16` | `ipv4_link_local` |
+| `allowDocumentation` | `192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24` | `ipv4_documentation` |
+| `allowBenchMarking` | `198.18.0.0/15` | `ipv4_benchmarking` |
+| `allowMulticast` | `224.0.0.0/4` | `ipv4_multicast` |
+| `allowReserved` | `0.0.0.0/8`, `240.0.0.0/4` | `ipv4_reserved` |
+| `allowBroadcast` | `255.255.255.255` | `ipv4_broadcast` |
+| `allowPublic` | any address in none of the ranges above | `ipv4_public` |
+
+For a "public addresses only" check, set every flag except `allowPublic` to `false`.
+
+`192.0.0.0/24` (IETF protocol assignments) and `192.88.99.0/24` (the deprecated 6to4 relay) aren't in the range table yet, so they currently count as public.
+
+## Mistakes in rule declarations throw
+
+A rule declared with impossible arguments is a bug in your code, not bad input, so it throws an exception instead of becoming a violation. With attributes, this happens when the class is first validated; with `Rules`, when the chain is built.
+
+| Declaration | Throws |
+|---|---|
+| `MinLength(0)` or less | `Exception\InvalidCountableValue` |
+| `UUID('g')`, `UUID(16)` | `Exception\InvalidUUIDVersion` |
+| `UUID(variant: 7)` | `Exception\InvalidUUIDVariant` |
+| `Each()` with no rules | `Exception\NoRulesGiven` |
+| `Each(new Valid())`, or an option of the wrong type | `TypeError` |
+
+## Writing your own rule
+
+A rule implements `Foamycastle\Validator\Rule`:
+
+```php
+public function validate(mixed $value, string $path): array; // list<Violation>, empty when the value passes
+```
+
+To use it as an attribute, declare it as one. Attributes aren't inherited from a base class, so every rule class needs its own declaration:
+
+```php
+use Attribute;
+use Foamycastle\Validator\AbstractRule;
+
+#[Attribute(Attribute::TARGET_PROPERTY | Attribute::IS_REPEATABLE)]
+final readonly class Even extends AbstractRule
+{
+    public const string KEY = 'even';
+    public const string ODD = 'odd';
+
+    public function validate(mixed $value, string $path): array
+    {
+        if ($value === null || (is_int($value) && $value % 2 === 0)) {
+            return [];
+        }
+
+        return [self::violation('Must be an even integer.', $path, self::ODD)];
+    }
+}
+
+// #[Even] public ?int $count = null;   or   Rules::create()->rule(new Even())
+```
+
+- **`AbstractRule`** gives you `key()` and `violation()`, which build codes as `<KEY>_<suffix>` (`even_odd`). Callers can get a full code with `Even::key(Even::ODD)`.
+- **`StringRule`** does the shared string handling for you: skipping `null`, the type check, and casting a `Stringable`. Extend it and implement `validateThis(mixed $value, string $path): array`, which only ever receives a string.
+- **Rules must be stateless.** One rule object checks many values: the `Validator` caches the rules created for each class, and chains are reused. Keep a call's violations in a local variable and return them; never store anything on the rule.
+- **Never put the value itself in the message or params.** Put measurements there instead, such as `Violation::actualExpected($length, $minimum)`.
+
+## Performance and caching
+
+The first time the `Validator` sees a class, it works out which properties have which rules and creates the rule objects. It keeps that for the rest of the PHP process, so every later object of that class only has its values read and checked. Only class information is cached, never values.
+
+In tests, call `Validator::clearCache()` to start from an empty cache.
+
+## Running the tests
+
+```bash
+composer install
+composer test
+```

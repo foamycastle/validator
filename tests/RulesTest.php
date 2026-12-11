@@ -53,6 +53,9 @@ final class RulesTest extends TestCase
         yield 'slug'          => [Rules::create()->slug(separator: '_'), 'my-post', 'slug_invalid_chars', 'my_post'];
         yield 'regex'         => [Rules::create()->regex('/^[a-z]+\z/'), 'Abc', 'regex_no_match', 'abc'];
         yield 'regex (not)'   => [Rules::create()->regex('/admin/i', match: false), 'Admin', 'regex_match', 'alice'];
+        yield 'json'          => [Rules::create()->json(), '{"a":1,}', 'json_invalid', '{"a":1}'];
+        yield 'json (default depth)' => [Rules::create()->json(), '{"a":{"b":1}}', 'json_invalid', '[1, 2]'];
+        yield 'json (maxDepth)' => [Rules::create()->json(maxDepth: 3), '{"a":{"b":{"c":1}}}', 'json_invalid', '{"a":{"b":1}}'];
         yield 'each'          => [Rules::create()->each(new Email()), ['bad'], 'email_malformed', ['a@b.co']];
         yield 'rule (custom)' => [Rules::create()->rule(new Required()), '', 'required_blank_string', 'x'];
     }

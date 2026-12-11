@@ -233,6 +233,7 @@ $result->isValid();
 | `username(separators: '_', ...)` | `#[Username(...)]` |
 | `slug(separator: '_', ...)` | `#[Slug(...)]` |
 | `regex(string $pattern, bool $match = true)` | `#[Regex(...)]` |
+| `json(int $maxDepth = 2)` | `#[JSON(...)]` |
 | `in(array $values)` | `#[In(...)]` |
 | `range(int\|float\|null $min = null, int\|float\|null $max = null)` | `#[Range(...)]` |
 | `integer()` | `#[Integer]` |
@@ -246,7 +247,7 @@ Shared conventions:
 
 - **`null` passes every rule except `Required`.** A rule only checks values that are present; whether a value must be present is `Required`'s job. So an optional field can still have, say, a minimum length.
 - **Nothing is trimmed.** `' 42'` and `"a@b.co\n"` are checked exactly as given.
-- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `Numeric`, `Password`, `Regex`, `Slug`, `Username` and `UUID`.
+- **String rules accept strings and `Stringable` objects.** Any other type gets `<rule>_invalid_type`, with the type name in `params['type']`. A `__toString()` that throws gets `<rule>_extract_failed`, with the class in `params['class']`; the exception's message is never included. The string rules are `Alphanumeric`, `Email`, `Hexadecimal`, `IPv4`, `JSON`, `Numeric`, `Password`, `Regex`, `Slug`, `Username` and `UUID`.
 - **Number rules accept ints, floats and plain decimal strings** such as `'42'`, `'-3'` and `'4.5'`. Strings are converted only for the check; your value isn't changed. Other strings (`' 5'`, `'+5'`, `'1e3'`, `'05'`, `'0x5'`) and other types get `<rule>_invalid_type`, `NAN` gets `<rule>_is_nan`, and `INF`/`-INF` get `<rule>_infinity`. The number rules are `Integer` and `Range`.
 - **Every attribute is repeatable**, except `#[Valid]`.
 
@@ -265,6 +266,7 @@ Shared conventions:
 | `Username(...)` | A public username: ASCII letters, digits and a few separators, starting with a letter, not a reserved name. Reports every problem it finds. See [Username](#username), below. | `username_too_short`, `username_too_long`, `username_invalid_chars`, `username_invalid_start`, `username_invalid_end`, `username_consecutive_separators`, `username_reserved_name` |
 | `Slug(...)` | A URL slug such as `my-first-post`: lowercase ASCII letters and digits in groups joined by one separator. Reports only the first problem it finds. See [Slug](#slug), below. | `slug_too_short`, `slug_too_long`, `slug_invalid_encoding`, `slug_invalid_chars`, `slug_invalid_start`, `slug_invalid_end`, `slug_consecutive_separators` |
 | `Regex(string $pattern, bool $match = true)` | The value matches a PCRE pattern, using `preg_match()`. With `match: false`, the value must **not** match. See [Regex](#regex), below. | `regex_no_match`, `regex_match`, `regex_failure` |
+| `JSON(int $maxDepth = 2)` | The string is well-formed JSON, using `json_validate()`, and isn't nested deeper than `maxDepth` allows. The default allows one level, such as `{"a":1}`. See [JSON](#json), below. | `json_invalid` |
 | `In(array $values)` | The value is one of the listed values, compared strictly (`===`). Works with strings, numbers and enum cases. See [In](#in), below. | `in_not_allowed` |
 | `Enum(string $enum)` | The value is one of a backed enum's values (`Status::tryFrom($value)` finds a case), or is already a case of that enum. Accepts int strings like `'1'` for int-backed enums. See [Enum](#enum), below. | `enum_invalid_value`, `enum_invalid_type`, `enum_extract_failed` |
 | `Integer` | A whole number that fits in a PHP `int`: an int, or a string like `'42'`. Rejects fractions, whole floats such as `4.0`, and numbers too large for an `int`. See [Integer](#integer), below. | `integer_has_fraction`, `integer_is_float`, `integer_out_of_range`, `integer_invalid_type`, `integer_is_nan`, `integer_infinity` |
@@ -505,6 +507,62 @@ Validator::validate(new Order('ab123456', 'See https://example.com'))->codes();
 - **Neither the value nor the pattern appears in the violation.**
 - **In the fluent API:** `Rules::create()->regex('/^[A-Z]{2}[0-9]{6}\z/')`, or `->regex('~https?://~i', match: false)`.
 
+### JSON
+
+`JSON` checks that a string is well-formed JSON. Use it for fields that hold JSON as text, such as a settings box in an admin form, a dashboard widget's configuration, or a payload that's stored before it's processed. It uses PHP's `json_validate()`, which checks the text without decoding it, so a large value doesn't use much memory.
+
+```php
+use Foamycastle\Validator\Rule\JSON;
+use Foamycastle\Validator\Rule\MaxLength;
+use Foamycastle\Validator\Rule\Required;
+
+final class SaveWidget
+{
+    public function __construct(
+        #[Required]
+        #[MaxLength(10_000)]
+        #[JSON(maxDepth: 4)]
+        public ?string $config = null,
+    ) {
+    }
+}
+
+Validator::validate(new SaveWidget('{"title":"Sales","columns":["region","total"],}'))->codes();
+// ['json_invalid']   (the trailing comma)
+```
+
+**`maxDepth` is PHP's depth, which is one more than the levels of nesting.** Set it to the deepest nesting you expect, plus one:
+
+| `maxDepth` | Accepts | Rejects |
+|---|---|---|
+| `1` | Plain values only: `42`, `"text"`, `true` | `{}`, `[]` and anything containing them |
+| `2` (the default) | One level: `{"a":1}`, `[1, 2]` | `{"a":{"b":1}}`, `[[1]]` |
+| `3` | Two levels: `{"a":{"b":1}}` | `{"a":{"b":{"c":1}}}` |
+
+It must be from `1` to `2147483646`; anything else throws `InvalidArgumentException`.
+
+**Every failure gets the one code, `json_invalid`.** The violation's message is PHP's reason, from `json_last_error_msg()`, which is useful in logs:
+
+| Message | Example |
+|---|---|
+| `Syntax error` | `{"a":1,}`, `{'a':1}`, `{a:1}`, a comment, `''`, a byte order mark at the start |
+| `State mismatch (invalid or malformed JSON)` | `[1}` |
+| `Control character error, possibly incorrectly encoded` | A real line break inside a string, instead of `\n` |
+| `Malformed UTF-8 characters, possibly incorrectly encoded` | Bytes that aren't valid UTF-8 |
+| `Single unpaired UTF-16 surrogate in unicode escape` | `"\ud800"` |
+| `Maximum stack depth exceeded` | Nested deeper than `maxDepth` allows |
+
+- **The reason doesn't say where the mistake is.** A person fixing their JSON will find it faster with an editor or a JSON linter.
+- **Plain values are valid JSON.** `42`, `"hello"`, `true` and the text `null` all pass. If the field must hold an object, add a `Regex` for the first character: `#[Regex('/^[ \t\r\n]*\{/')]`.
+- **Only strict JSON passes.** Comments, trailing commas, single quotes and unquoted keys (allowed in JSON5 and some config formats) all fail.
+- **A byte order mark fails.** Some Windows editors save files with one. If you accept uploaded `.json` files, remove it before validating; this rule doesn't change the value.
+- **Duplicate keys pass.** `{"a":1,"a":2}` is accepted, and `json_decode()` keeps the last value.
+- **It checks, it doesn't decode.** Call `json_decode()` yourself afterwards.
+- **Deeply nested input is safe.** Input built to exhaust the parser, such as hundreds of thousands of `[`, fails within milliseconds. Limit the size with `MaxLength`.
+- **An empty string fails** with `Syntax error`, even without `Required`. Use `null` for "no value".
+- **The value never appears in the violation.** PHP's reasons never quote it.
+- **In the fluent API:** `Rules::create()->json(maxDepth: 4)`.
+
 ### In
 
 `In` checks that a value is one of a fixed list of allowed values. Use it wherever the input picks from a set of options: a status, a sort order, a page size, a plan name.
@@ -727,6 +785,7 @@ A rule declared with impossible arguments is a bug in your code, not bad input, 
 | `Slug(minLength: 0)` or a `maxLength` above 4096, or a `separator` that isn't exactly one ASCII punctuation character (empty, two characters, a letter, digit or space) | `ValueError` |
 | `Slug(...)` with a `minLength` above the `maxLength`, or a non-ASCII `separator` such as `—` | `InvalidArgumentException` |
 | `Regex(...)` with a pattern PHP can't compile: no delimiters (`'[a-z]+'`), an unknown modifier (`'/abc/q'`), an unclosed `[`, or an empty string | `InvalidArgumentException`, with PHP's reason in the message |
+| `JSON(0)` or less, or `JSON(2147483647)` or more | `InvalidArgumentException` |
 | `In([])`, an empty list | `ValueError` |
 | `Range()` with neither limit, or a `min` greater than the `max` | `InvalidArgumentException` |
 | `Enum(...)` with a pure enum, or a class that isn't a backed enum | `InvalidArgumentException` |

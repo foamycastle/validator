@@ -18,6 +18,7 @@ use Foamycastle\Validator\Rule\Hexadecimal;
 use Foamycastle\Validator\Rule\In;
 use Foamycastle\Validator\Rule\Integer;
 use Foamycastle\Validator\Rule\IPv4;
+use Foamycastle\Validator\Rule\JSON;
 use Foamycastle\Validator\Rule\MaxLength;
 use Foamycastle\Validator\Rule\MinLength;
 use Foamycastle\Validator\Rule\Numeric;
@@ -268,5 +269,9 @@ final readonly class Rules implements Rule
     public function regex(string $pattern, bool $match=true):self
     {
         return $this->with(new Regex($pattern, $match));
+    }
+
+    public function json(int $maxDepth=2):self{
+        return $this->with(new JSON($maxDepth));
     }
 }

@@ -69,8 +69,14 @@ final readonly class Each extends AbstractRule
         $violations = [];
 
         foreach($value as $k=>$v) {
-            foreach($this->rules as $rule) {
-                array_push($violations,...$rule->validate($v,$path."."."$k"));
+            if($path==''){
+                foreach ($this->rules as $rule) {
+                    array_push($violations, ...$rule->validate($v, (string)$k));
+                }
+            }else{
+                foreach($this->rules as $rule) {
+                    array_push($violations,...$rule->validate($v,$path.".".(string)$k));
+                }
             }
         }
         return $violations;

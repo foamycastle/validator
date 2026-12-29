@@ -26,6 +26,7 @@ use Foamycastle\Validator\Rule\Password;
 use Foamycastle\Validator\Rule\Range;
 use Foamycastle\Validator\Rule\Regex;
 use Foamycastle\Validator\Rule\Required;
+use Foamycastle\Validator\Rule\Shape;
 use Foamycastle\Validator\Rule\Slug;
 use Foamycastle\Validator\Rule\Username;
 use Foamycastle\Validator\Rule\UUID;
@@ -273,5 +274,16 @@ final readonly class Rules implements Rule
 
     public function json(int $maxDepth=2):self{
         return $this->with(new JSON($maxDepth));
+    }
+
+    /**
+     * Validate an array's shape
+     * @param array $shape
+     * @param ...$flags
+     * @return self
+     * @throws Exception\ArrayShapeDeclarationException
+     */
+    public function shape(array $shape,...$flags):self{
+        return $this->with(new Shape($shape,...$flags));
     }
 }

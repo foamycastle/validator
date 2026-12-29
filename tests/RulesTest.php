@@ -56,6 +56,8 @@ final class RulesTest extends TestCase
         yield 'json'          => [Rules::create()->json(), '{"a":1,}', 'json_invalid', '{"a":1}'];
         yield 'json (default depth)' => [Rules::create()->json(), '{"a":{"b":1}}', 'json_invalid', '[1, 2]'];
         yield 'json (maxDepth)' => [Rules::create()->json(maxDepth: 3), '{"a":{"b":{"c":1}}}', 'json_invalid', '{"a":{"b":1}}'];
+        yield 'shape'         => [Rules::create()->shape(['name' => new Required()]), ['age' => 30], 'required_null', ['name' => 'Ann', 'age' => 30]];
+        yield 'shape (closed)' => [Rules::create()->shape(['name' => new Required()], allowExtraKeys: false), ['name' => 'Ann', 'age' => 30], 'shape_extra_keys', ['name' => 'Ann']];
         yield 'each'          => [Rules::create()->each(new Email()), ['bad'], 'email_malformed', ['a@b.co']];
         yield 'rule (custom)' => [Rules::create()->rule(new Required()), '', 'required_blank_string', 'x'];
     }

@@ -10,6 +10,7 @@ use Foamycastle\Validator\Rule\Email;
 use Foamycastle\Validator\Rule\MinLength;
 use Foamycastle\Validator\Rule\Required;
 use Foamycastle\Validator\Rule\Valid;
+use Foamycastle\Validator\Rules;
 use Foamycastle\Validator\Validator;
 use Foamycastle\Validator\Violation;
 use Generator;
@@ -70,6 +71,27 @@ final class EachTest extends TestCase
         $violations = (new Each(new Email()))->validate(['home' => 'bad', 'work' => 'a@b.co'], 'emails');
 
         self::assertSame([['emails.home', 'email_malformed']], self::pathsAndCodes($violations));
+    }
+
+    #[Test]
+    public function withoutAPathTheKeyAloneIsThePath(): void
+    {
+        $each = new Each(new Email());
+
+        self::assertSame([['1', 'email_malformed']], self::pathsAndCodes($each->validate(['a@b.co', 'bad'], '')));
+        self::assertSame([['home', 'email_malformed']], self::pathsAndCodes($each->validate(['home' => 'bad'], '')));
+        self::assertSame(
+            [['0.1', 'email_malformed']],
+            self::pathsAndCodes((new Each(new Each(new Email())))->validate([['a@b.co', 'bad']], '')),
+        );
+    }
+
+    #[Test]
+    public function aChainCheckedWithoutAPathGivesTheKeyAlone(): void
+    {
+        $result = Rules::create()->each(new Email())->check(['a@b.co', 'bad']);
+
+        self::assertSame([['1', 'email_malformed']], self::pathsAndCodes($result->violations));
     }
 
     #[Test]
